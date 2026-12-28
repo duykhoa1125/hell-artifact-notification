@@ -27,21 +27,15 @@ IMAGE_FETCH_ATTEMPTS = 4
 IMAGE_FETCH_BACKOFF_SECONDS = 1
 MAX_NOTIFIED_HISTORY = 100
 MAX_RULES = 30
-COMMANDS_VERSION = 1
+COMMANDS_VERSION = 2
 
 BOT_COMMANDS = [
-    {"command": "filters", "description": "Xem các rule lọc đang cài"},
-    {"command": "catalog", "description": "Xem mã nhiệm vụ & phần thưởng ưu tiên"},
-    {"command": "add", "description": "Thêm rule lọc (vd: /add research + watcher)"},
-    {"command": "del", "description": "Xóa rule theo số thứ tự (vd: /del 2)"},
-    {"command": "on", "description": "Bật lại 1 rule theo số thứ tự"},
-    {"command": "off", "description": "Tắt tạm 1 rule theo số thứ tự"},
-    {"command": "pause", "description": "Tạm dừng toàn bộ thông báo Hell"},
-    {"command": "resume", "description": "Bật lại thông báo Hell"},
-    {"command": "test", "description": "Thử nhận diện bài #Hell gần nhất"},
-    {"command": "status", "description": "Xem trạng thái hoạt động của bot"},
-    {"command": "reset", "description": "Khôi phục về rule mặc định (artifact)"},
-    {"command": "help", "description": "Xem hướng dẫn chi tiết & ví dụ"},
+    {"command": "menu", "description": "🎮 Mở bảng điều khiển giao diện nút bấm"},
+    {"command": "test", "description": "🧪 Kiểm tra bài #Hell gần nhất trên kênh gốc"},
+    {"command": "filters", "description": "📋 Xem nhanh danh sách bộ lọc đang cài"},
+    {"command": "pause", "description": "⏸️ Tạm dừng toàn bộ thông báo Hell"},
+    {"command": "resume", "description": "▶️ Bật lại thông báo Hell"},
+    {"command": "help", "description": "❓ Hướng dẫn sử dụng nhanh"},
 ]
 
 # Empirical separation across 500 live #Hell posts:

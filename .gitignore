@@ -10,3 +10,4 @@ __pycache__/
 .venv/
 .state/
 latest.json
+local_state.json

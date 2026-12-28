@@ -1,10 +1,16 @@
-name: Hell Artifact Notification
+name: Hell Event Notification
 
 on:
-  schedule:
-    # UTC; intentionally off the beginning of each hour.
-    - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Test sends a sample image; Live syncs / commands and checks LMEvents'
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - live
 
 permissions:
   contents: read
@@ -28,7 +34,22 @@ jobs:
           python-version: '3.12'
       - name: Install dependencies
         run: pip install --disable-pip-version-check -r requirements.txt
+      - name: TEST - recognize sample and send private test message
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'test'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python bot.py test-notify --file tests/hell_sample_1.png
+      - name: Sync Telegram / filter commands
+        if: github.event_name == 'schedule' || inputs.mode == 'live'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: python bot.py sync-commands
       - name: Check only the newest active Hell
+        if: github.event_name == 'schedule' || inputs.mode == 'live'
         id: latest
         run: python bot.py inspect
       - name: Restore dedupe marker
@@ -37,13 +58,12 @@ jobs:
         uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
           path: .state
-          key: hell-artifact-${{ steps.latest.outputs.post_id }}
-      - name: Match Artifact icon and notify privately
+          key: hell-bot-v2-${{ steps.latest.outputs.post_id }}
+      - name: Classify Hell event and notify privately
         if: steps.latest.outputs.post_id != '' && steps.dedupe.outputs.cache-hit != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          python bot.py notify --file latest.json
-          mkdir -p .state
-          printf '%s\n' '${{ steps.latest.outputs.post_id }}' > .state/last-id
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: python bot.py notify --file latest.json

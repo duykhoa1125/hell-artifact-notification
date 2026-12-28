@@ -1,0 +1,386 @@
+{
+  "version": 2,
+  "tasks": [
+    {
+      "code": "research",
+      "name": "Nghiên cứu (Research)",
+      "template": "templates/tasks/research.png",
+      "aliases": [
+        "nghiencuu",
+        "nc",
+        "res",
+        "b01"
+      ]
+    },
+    {
+      "code": "merging",
+      "name": "Ghép Khế Ước (Merging Pacts)",
+      "template": "templates/tasks/merging.png",
+      "aliases": [
+        "pact",
+        "pacts",
+        "ghep",
+        "tinhlinh",
+        "merge",
+        "b02"
+      ]
+    },
+    {
+      "code": "training",
+      "name": "Luyện lính (Training)",
+      "template": "templates/tasks/training.png",
+      "aliases": [
+        "train",
+        "linh",
+        "luyenlinh",
+        "luyen",
+        "b03"
+      ]
+    },
+    {
+      "code": "labyrinth",
+      "name": "Mê cung (Labyrinth)",
+      "template": "templates/tasks/labyrinth.png",
+      "aliases": [
+        "lab",
+        "mecung",
+        "b04"
+      ]
+    },
+    {
+      "code": "tycoon",
+      "name": "Trùm Vương Quốc (Tycoon)",
+      "template": "templates/tasks/tycoon.png",
+      "aliases": [
+        "trum",
+        "tyc",
+        "b05"
+      ]
+    },
+    {
+      "code": "artifact",
+      "name": "Cổ vật (Artifact)",
+      "template": "templates/tasks/artifact.png",
+      "aliases": [
+        "covat",
+        "art",
+        "cv",
+        "b06"
+      ]
+    },
+    {
+      "code": "hunt",
+      "name": "Săn quái (Monster Hunt)",
+      "template": "templates/tasks/hunt.png",
+      "aliases": [
+        "monster",
+        "monster_hunt",
+        "sanquai",
+        "quai",
+        "b07"
+      ]
+    }
+  ],
+  "rewards": [
+    {
+      "code": "watcher",
+      "name": "Huy hiệu Watcher",
+      "group": "priority",
+      "hashtag": "#Watcher",
+      "template": "templates/rewards/watcher.png",
+      "aliases": [
+        "nguoigiamho",
+        "r11"
+      ]
+    },
+    {
+      "code": "chaos_dragon",
+      "name": "Huy hiệu Chaos Dragon",
+      "group": "priority",
+      "hashtag": "#ChaosDragon",
+      "template": "templates/rewards/chaos_dragon.png",
+      "aliases": [
+        "chaos",
+        "dragon",
+        "rong",
+        "r23"
+      ]
+    },
+    {
+      "code": "brilliant_orb",
+      "name": "Ngọc Tài Năng Rực Rỡ (Brilliant Orb)",
+      "group": "priority",
+      "hashtag": "#BrilliantOrb",
+      "template": "templates/rewards/brilliant_orb.png",
+      "aliases": [
+        "brilliant",
+        "ngocvang",
+        "borb",
+        "r20"
+      ]
+    },
+    {
+      "code": "chaos_core",
+      "name": "Lõi Hỗn Mang (Chaos Core)",
+      "group": "priority",
+      "hashtag": "#ChaosCore",
+      "template": "templates/rewards/chaos_core.png",
+      "aliases": [
+        "core",
+        "loi",
+        "r26"
+      ]
+    },
+    {
+      "code": "bright_orb",
+      "name": "Ngọc Tài Năng Sáng (Bright Orb)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/bright_orb.png",
+      "aliases": [
+        "bright",
+        "ngocxanh",
+        "r12"
+      ]
+    },
+    {
+      "code": "talent_orb",
+      "name": "Ngọc Tài Năng thường (Talent Orb)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/talent_orb.png",
+      "aliases": [
+        "orb",
+        "ngocth",
+        "r01"
+      ]
+    },
+    {
+      "code": "artifact_coin",
+      "name": "Xu Cổ Vật đỏ (Artifact Coin)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/artifact_coin.png",
+      "aliases": [
+        "xucovat",
+        "rcoin",
+        "r14"
+      ]
+    },
+    {
+      "code": "artifact_book",
+      "name": "Sách Cổ Vật (Artifact Book)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/artifact_book.png",
+      "aliases": [
+        "sachcovat",
+        "abook",
+        "r24"
+      ]
+    },
+    {
+      "code": "artifact_brush",
+      "name": "Chổi Cổ Vật (Artifact Brush)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/artifact_brush.png",
+      "aliases": [
+        "choi",
+        "brush",
+        "r25"
+      ]
+    },
+    {
+      "code": "lucky_token",
+      "name": "Xu May Mắn (Lucky Token)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/lucky_token.png",
+      "aliases": [
+        "token",
+        "xumayman",
+        "r07"
+      ]
+    },
+    {
+      "code": "holy_star",
+      "name": "Sao Thánh (Holy Star)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/holy_star.png",
+      "aliases": [
+        "star",
+        "saothanh",
+        "r09"
+      ]
+    },
+    {
+      "code": "exp_elixir",
+      "name": "Bình EXP Tinh Linh",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/exp_elixir.png",
+      "aliases": [
+        "exp",
+        "elixir",
+        "r06"
+      ]
+    },
+    {
+      "code": "jewel_chest",
+      "name": "Rương Ngọc (Jewel Chest)",
+      "group": "priority",
+      "hashtag": null,
+      "template": "templates/rewards/jewel_chest.png",
+      "aliases": [
+        "jewel",
+        "ruongngoc",
+        "r22"
+      ]
+    },
+    {
+      "code": "chest_r02",
+      "name": "Rương Quái R02 (đầu lâu lửa)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r02.png",
+      "aliases": [
+        "r02"
+      ]
+    },
+    {
+      "code": "chest_r03",
+      "name": "Rương Quái R03 (hộp quà sừng xanh)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r03.png",
+      "aliases": [
+        "r03"
+      ]
+    },
+    {
+      "code": "gargantua_chest",
+      "name": "Rương Gargantua (mắt vàng)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/gargantua_chest.png",
+      "aliases": [
+        "gargantua",
+        "chest_r04",
+        "r04"
+      ]
+    },
+    {
+      "code": "gryphon_chest",
+      "name": "Rương Gryphon (chim ưng)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/gryphon_chest.png",
+      "aliases": [
+        "gryphon",
+        "chest_r05",
+        "r05"
+      ]
+    },
+    {
+      "code": "chest_r08",
+      "name": "Rương Quái R08 (tím sừng cam)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r08.png",
+      "aliases": [
+        "r08"
+      ]
+    },
+    {
+      "code": "chest_r10",
+      "name": "Rương Quái R10 (vỏ hồng tím)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r10.png",
+      "aliases": [
+        "r10"
+      ]
+    },
+    {
+      "code": "chest_r13",
+      "name": "Rương Quái R13 (hoa lá xanh)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r13.png",
+      "aliases": [
+        "r13"
+      ]
+    },
+    {
+      "code": "chest_r15",
+      "name": "Rương Quái R15 (cầu vàng)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r15.png",
+      "aliases": [
+        "r15"
+      ]
+    },
+    {
+      "code": "chest_r16",
+      "name": "Rương Quái R16 (gai xương đỉnh tím)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r16.png",
+      "aliases": [
+        "r16"
+      ]
+    },
+    {
+      "code": "jade_wyrm_chest",
+      "name": "Rương Jade Wyrm (đá xanh ngọc)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/jade_wyrm_chest.png",
+      "aliases": [
+        "jade",
+        "wyrm",
+        "chest_r17",
+        "r17"
+      ]
+    },
+    {
+      "code": "frostwing_chest",
+      "name": "Rương Frostwing (băng xanh)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/frostwing_chest.png",
+      "aliases": [
+        "frostwing",
+        "frost",
+        "chest_r18",
+        "r18"
+      ]
+    },
+    {
+      "code": "saberfang_chest",
+      "name": "Rương Saberfang (lông vàng)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/saberfang_chest.png",
+      "aliases": [
+        "saberfang",
+        "saber",
+        "chest_r19",
+        "r19"
+      ]
+    },
+    {
+      "code": "chest_r21",
+      "name": "Rương Quái R21 (xương bạc sừng đỏ)",
+      "group": "chest",
+      "hashtag": null,
+      "template": "templates/rewards/chest_r21.png",
+      "aliases": [
+        "r21"
+      ]
+    }
+  ]
+}

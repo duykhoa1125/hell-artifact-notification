@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Test sends a sample image; Live syncs / commands and checks LMEvents'
+        description: 'test: sample image | live: check LMEvents | test-live: test latest LMEvents post'
         required: true
         default: test
         type: choice
         options:
           - test
           - live
+          - test-live
 
 permissions:
   contents: read
@@ -40,7 +41,15 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python bot.py test-notify --file tests/hell_sample_1.png
-      - name: Sync Telegram / filter commands
+      - name: TEST-LIVE - classify latest LMEvents #Hell and reply on Telegram
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'test-live'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+        run: python bot.py test-live
+      - name: Sync Telegram / filter commands (skipped automatically when webhook is active)
         if: github.event_name == 'schedule' || inputs.mode == 'live'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

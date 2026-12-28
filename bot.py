@@ -712,6 +712,9 @@ def tg_get_updates(token: str, offset: int) -> list:
         )
     except requests.RequestException:
         raise RuntimeError("Telegram getUpdates failed (details hidden)") from None
+    if response.status_code == 409:
+        # Webhook is active (e.g. Cloudflare Worker); polling is intentionally disabled.
+        return None
     if response.status_code != 200:
         raise RuntimeError(f"Telegram getUpdates failed (HTTP {response.status_code}; response hidden)")
     try:
@@ -942,6 +945,11 @@ def sync_commands(store: StateStore):
 
     offset = state["last_update_id"] + 1 if state["last_update_id"] > 0 else 0
     updates = tg_get_updates(token, offset)
+    if updates is None:
+        if state_changed:
+            store.save(state)
+        print("Telegram webhook is active; skipping getUpdates polling.")
+        return
     if not updates:
         if state_changed:
             store.save(state)
@@ -1079,9 +1087,26 @@ def test_notify(file_path: str, catalog: Catalog = None):
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
 
+def test_live(store: StateStore, catalog: Catalog = None):
+    """Fetch latest #Hell (ignoring age), classify it, evaluate rules, and send test photo without updating dedupe."""
+    catalog = catalog or get_catalog()
+    token, chat_id = _require_telegram_secrets()
+    state = store.load()
+    post = get_latest(enforce_age=False)
+    if not post:
+        tg_send_message(token, chat_id, "⚠️ Không tìm thấy bài #Hell nào trên preview t.me/s/LMEvents.")
+        return
+    raw = download_image(post["photo"])
+    info = classify_hell_image(raw, post.get("hashtags", []), catalog)
+    matched = evaluate_rules(state.get("rules", []), info)
+    caption = format_hell_summary(post, info, matched, catalog, is_test=True)
+    tg_send_photo(token, chat_id, raw, caption, post_url=post.get("link"))
+    print(f"Sent live test for #Hell id={post['id']} (matched rules: {[r['id'] for r in matched]})")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["inspect", "sync-commands", "notify", "test-image", "test-notify", "test-cmd"])
+    ap.add_argument("mode", choices=["inspect", "sync-commands", "notify", "test-image", "test-notify", "test-live", "test-cmd"])
     ap.add_argument("--file", help="Path to latest.json or local test image")
     ap.add_argument("--state-file", help="Optional local JSON state file (for offline testing)")
     ap.add_argument("--hashtags", default="#Hell", help="Space-separated hashtags for test-image")
@@ -1091,6 +1116,10 @@ def main():
 
     catalog = get_catalog()
     store = StateStore(local_path=args.state_file)
+
+    if args.mode == "test-live":
+        test_live(store, catalog)
+        return
 
     if args.mode == "test-notify":
         if not args.file:

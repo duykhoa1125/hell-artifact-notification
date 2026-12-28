@@ -27,6 +27,22 @@ IMAGE_FETCH_ATTEMPTS = 4
 IMAGE_FETCH_BACKOFF_SECONDS = 1
 MAX_NOTIFIED_HISTORY = 100
 MAX_RULES = 30
+COMMANDS_VERSION = 1
+
+BOT_COMMANDS = [
+    {"command": "filters", "description": "Xem các rule lọc đang cài"},
+    {"command": "catalog", "description": "Xem mã nhiệm vụ & phần thưởng ưu tiên"},
+    {"command": "add", "description": "Thêm rule lọc (vd: /add research + watcher)"},
+    {"command": "del", "description": "Xóa rule theo số thứ tự (vd: /del 2)"},
+    {"command": "on", "description": "Bật lại 1 rule theo số thứ tự"},
+    {"command": "off", "description": "Tắt tạm 1 rule theo số thứ tự"},
+    {"command": "pause", "description": "Tạm dừng toàn bộ thông báo Hell"},
+    {"command": "resume", "description": "Bật lại thông báo Hell"},
+    {"command": "test", "description": "Thử nhận diện bài #Hell gần nhất"},
+    {"command": "status", "description": "Xem trạng thái hoạt động của bot"},
+    {"command": "reset", "description": "Khôi phục về rule mặc định (artifact)"},
+    {"command": "help", "description": "Xem hướng dẫn chi tiết & ví dụ"},
+]
 
 # Empirical separation across 500 live #Hell posts:
 # - Tasks: intra-cluster >= 0.915, inter-cluster <= 0.459
@@ -362,6 +378,7 @@ def evaluate_rules(rules: list, classification: dict) -> list:
 def default_state() -> dict:
     return {
         "version": 2,
+        "commands_version": 0,
         "paused": False,
         "last_update_id": 0,
         "notified_ids": [],
@@ -384,6 +401,7 @@ def normalize_state(raw_state: dict) -> dict:
         return base
     state = {
         "version": 2,
+        "commands_version": int(raw_state.get("commands_version", 0) or 0),
         "paused": bool(raw_state.get("paused", False)),
         "last_update_id": int(raw_state.get("last_update_id", 0) or 0),
         "notified_ids": [int(x) for x in raw_state.get("notified_ids", []) if str(x).isdigit()][-MAX_NOTIFIED_HISTORY:],
@@ -663,6 +681,25 @@ def tg_send_photo(token: str, chat_id: str, raw_image: bytes, caption: str, post
         raise RuntimeError("Telegram API rejected photo (response hidden)")
 
 
+def tg_set_my_commands(token: str):
+    try:
+        response = S.post(
+            f"https://api.telegram.org/bot{token}/setMyCommands",
+            json={"commands": BOT_COMMANDS},
+            timeout=(10, 20),
+        )
+    except requests.RequestException:
+        raise RuntimeError("Telegram setMyCommands failed (details hidden)") from None
+    if response.status_code != 200:
+        raise RuntimeError(f"Telegram setMyCommands failed (HTTP {response.status_code}; response hidden)")
+    try:
+        ok = response.json().get("ok")
+    except ValueError:
+        ok = False
+    if not ok:
+        raise RuntimeError("Telegram API rejected setMyCommands (response hidden)")
+
+
 def tg_get_updates(token: str, offset: int) -> list:
     params = {"timeout": 0, "limit": 50, "allowed_updates": json.dumps(["message"])}
     if offset > 0:
@@ -895,14 +932,23 @@ def sync_commands(store: StateStore):
 
     catalog = get_catalog()
     state = store.load()
+    state_changed = False
+
+    if state.get("commands_version", 0) != COMMANDS_VERSION:
+        tg_set_my_commands(token)
+        state["commands_version"] = COMMANDS_VERSION
+        state_changed = True
+        print(f"Registered {len(BOT_COMMANDS)} Telegram / commands menu entries.")
+
     offset = state["last_update_id"] + 1 if state["last_update_id"] > 0 else 0
     updates = tg_get_updates(token, offset)
     if not updates:
+        if state_changed:
+            store.save(state)
         print("No pending Telegram commands.")
         return
 
     processed = 0
-    state_changed = False
     max_uid = state["last_update_id"]
     run_test = False
 

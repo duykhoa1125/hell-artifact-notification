@@ -1,0 +1,12 @@
+name = "hell-artifact-scheduler"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-11-01"
+
+# Preserve all plaintext Variables & encrypted Secrets configured in the Cloudflare Dashboard
+keep_vars = true
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true

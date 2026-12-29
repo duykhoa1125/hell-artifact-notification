@@ -647,7 +647,6 @@ def tg_send_photo(token: str, chat_id: str, raw_image: bytes, caption: str, post
     payload = {
         "chat_id": chat_id,
         "caption": caption[:1024],
-        "show_caption_above_media": "true",
         "disable_notification": "false",
     }
     if parse_mode:
@@ -793,32 +792,13 @@ def format_help() -> str:
 
 
 def format_hell_summary(post: dict, info: dict, matched_rules: list, catalog: Catalog, is_test: bool = False) -> str:
-    tasks_str = ", ".join(catalog.label(c) for c in info["tasks"]) or "Không rõ"
-    if info.get("unknown_tasks"):
-        tasks_str += f" (+{info['unknown_tasks']} banner lạ)"
-
-    priority_rewards = [c for c in info["rewards"] if catalog.reward_by_code.get(c, {}).get("group") == "priority"]
-    chest_rewards = [c for c in info["rewards"] if catalog.reward_by_code.get(c, {}).get("group") == "chest"]
-    ordered_rewards = priority_rewards + chest_rewards
-    rewards_str = ", ".join(catalog.label(c) for c in ordered_rewards) or "Không rõ"
-    if info.get("unknown_rewards"):
-        rewards_str += f" (+{info['unknown_rewards']} icon lạ)"
-
-    tags_str = " ".join(info.get("hashtags", [])) or "#Hell"
+    if not is_test:
+        return "🔥 <b>HELL</b>"
     if matched_rules:
         rules_str = ", ".join(f"#{r['id']} ({r['expr']})" for r in matched_rules)
     else:
-        rules_str = "Không khớp rule nào"
-
-    header = "🧪 <b>KẾT QUẢ TEST #HELL GẦN NHẤT</b>" if is_test else "🚨🚨 <b>HELL EVENT KHỚP BỘ LỌC!</b>"
-    return (
-        f"{header}\n\n"
-        f"📌 <b>Rule:</b> {html_lib.escape(rules_str)}\n"
-        f"🎯 <b>Nhiệm vụ:</b> {html_lib.escape(tasks_str)}\n"
-        f"🎁 <b>Phần thưởng:</b> {html_lib.escape(rewards_str)}\n"
-        f"🏷️ <b>Tag:</b> {html_lib.escape(tags_str)}\n"
-        f"⏳ Kiểm tra ngay trước khi hết giờ!"
-    )
+        rules_str = "không khớp rule nào"
+    return f"🧪 <b>TEST HELL</b> · Rule: {html_lib.escape(rules_str)}"
 
 
 def handle_command(text: str, state: dict, catalog: Catalog = None):
@@ -1069,10 +1049,7 @@ def test_notify(file_path: str, catalog: Catalog = None):
     if not info["valid"] or not info["tasks"]:
         raise RuntimeError("TEST sample did not match any known Hell task banner")
     token, chat_id = _require_telegram_secrets()
-    caption = (
-        format_hell_summary({"link": f"https://t.me/{CHANNEL}"}, info, [], catalog, is_test=True)
-        + "\n\n<i>Đây là tin nhắn thử nghiệm từ ảnh mẫu, KHÔNG phải Hell hiện tại.</i>"
-    )
+    caption = "🧪 <b>TEST HELL</b>"
     tg_send_photo(token, chat_id, raw, caption)
     print("Telegram test notification delivered")
 

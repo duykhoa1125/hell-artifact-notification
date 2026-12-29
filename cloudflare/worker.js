@@ -445,119 +445,197 @@ function renderMiniAppHtml() {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Hell Event Filter</title>
+<title>Hell composer</title>
 <link rel="preload" as="image" href="${spriteUrl}" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #0e141b;
-    --panel: #161f2b;
-    --card: #1d2837;
-    --border: #2a394e;
-    --text: #eef3f8;
-    --muted: #8ea0b5;
-    --gold: #f5b841;
-    --green: #22c55e;
-    --green-bg: #133126;
-    --red: #ef4444;
-    --red-bg: #35181d;
+    --outer: #f5f5f7;
+    --surface: #ffffff;
+    --group: #fafafa;
+    --border: #ececf1;
+    --border-strong: #dedee6;
+    --ink: #141418;
+    --ink-2: #5e5e68;
+    --muted: #9898a3;
+    --pill-bg: #f3f3f6;
+    --accent-grad: linear-gradient(115deg, #27157f 0%, #6d44d8 52%, #eb6ec8 100%);
+    --accent-seg-1: linear-gradient(115deg, #231173 0%, #4431b5 100%);
+    --accent-seg-2: linear-gradient(115deg, #5c6be0 0%, #e771ca 100%);
+    --accent-seg-3: linear-gradient(115deg, #e1487a 0%, #f472b6 100%);
+    --blush-track: #fcecf7;
+    --violet-ring: #6d44d8;
+    --violet-soft: #f6f3ff;
+    --rose-ring: #e1487a;
+    --rose-soft: #fff2f6;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
+  html, body {
     margin: 0;
-    padding: 0 0 112px 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 0;
+    background: var(--outer);
+    color: var(--ink);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 14px;
-    line-height: 1.35;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
   }
-  /* Solid backgrounds instead of backdrop-filter blur -> 60 FPS scrolling on mobile WebView */
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    padding: 10px 12px 8px;
+  body { padding: 10px 10px 110px; }
+
+  .sheet {
+    max-width: 560px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px 16px 18px;
+    box-shadow: 0 2px 14px rgba(18, 18, 28, 0.03);
   }
-  .header-row {
+
+  /* Editorial Header */
+  .head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .serif-title {
+    margin: 0;
+    font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .subtitle {
+    margin: 5px 0 0;
+    font-size: 13px;
+    color: var(--ink-2);
+    font-weight: 400;
+  }
+  .head-tools {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 6px;
+    padding-top: 4px;
+    flex-shrink: 0;
   }
-  .title { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 6px; }
-  .header-actions { display: flex; align-items: center; gap: 6px; }
-  .pill-btn {
+  .chip-btn {
     border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--text);
+    background: var(--surface);
+    color: var(--ink-2);
     border-radius: 999px;
     padding: 5px 10px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
+    font-family: inherit;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-  }
-  .pill-btn.active-run { border-color: #22c55e; color: #86efac; background: #132b20; }
-  .pill-btn.paused { border-color: #f5b841; color: #fde68a; background: #2d2514; }
-  .tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
     gap: 6px;
-    background: var(--panel);
-    padding: 4px;
-    border-radius: 10px;
+  }
+  .chip-btn:active { background: var(--pill-bg); }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #6d44d8;
+    display: inline-block;
+  }
+  .dot.paused { background: #c4c4ce; }
+
+  /* Segmented Navigation (Apply context to style) */
+  .seg-wrap {
+    background: var(--group);
     border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 14px;
   }
-  .tab {
-    border: none;
+  .seg-btn {
+    border: 1px solid transparent;
     background: transparent;
-    color: var(--muted);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
     padding: 8px 6px;
-    border-radius: 7px;
-    font-weight: 600;
-    font-size: 13px;
+    border-radius: 9px;
     cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
   }
-  .tab.active { background: #253346; color: #fff; }
-  .container { padding: 12px; max-width: 680px; margin: 0 auto; }
-  .section { margin-bottom: 18px; }
-  .section-head {
+  .seg-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+
+  /* Group Containers */
+  .group {
+    background: var(--group);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .group-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
+    padding: 0 2px;
   }
-  .section-title { font-weight: 700; font-size: 13px; color: var(--gold); }
-  .section-sub { font-size: 11px; color: var(--muted); }
-  .mode-switch {
+  .group-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .link-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .link-btn:active { color: var(--ink); }
+
+  /* Inline Mode Switch (Include / Exclude) */
+  .mini-seg {
     display: inline-flex;
-    background: var(--panel);
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 2px;
     gap: 2px;
   }
-  .mode-btn {
+  .mini-seg button {
     border: none;
     background: transparent;
-    color: var(--muted);
+    color: var(--ink-2);
+    font-family: inherit;
     font-size: 11px;
-    font-weight: 600;
-    padding: 4px 8px;
+    font-weight: 500;
+    padding: 3px 9px;
     border-radius: 6px;
     cursor: pointer;
   }
-  .mode-btn.inc-on { background: var(--green-bg); color: #86efac; }
-  .mode-btn.exc-on { background: var(--red-bg); color: #fca5a5; }
+  .mini-seg button.inc-on { background: var(--violet-soft); color: var(--violet-ring); }
+  .mini-seg button.exc-on { background: var(--rose-soft); color: var(--rose-ring); }
 
-  /* Single edge-cached WebP sprite for all 33 game icons */
+  /* Single Edge-Cached WebP Sprite */
   .sp-t {
     background-image: url("${spriteUrl}");
     background-repeat: no-repeat;
@@ -570,14 +648,55 @@ function renderMiniAppHtml() {
   }
   ${spriteCssRules.join("\n  ")}
 
-  /* 7 Task Banners Grid */
-  .task-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  /* Task Banner Grid */
+  .task-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
   .task-card {
     position: relative;
-    background: var(--card);
-    border: 2px solid var(--border);
-    border-radius: 10px;
-    padding: 6px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 7px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    user-select: none;
+    contain: layout style paint;
+  }
+  .task-card .art {
+    width: 100%;
+    max-width: 152px;
+    aspect-ratio: 80 / 36;
+    border-radius: 7px;
+    border: 1px solid rgba(20, 20, 28, 0.08);
+  }
+  .task-card .lbl {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink);
+    text-align: center;
+  }
+
+  /* Reward & Chest Icon Grid */
+  .icon-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+  @media (min-width: 480px) {
+    .icon-grid { grid-template-columns: repeat(5, 1fr); }
+  }
+  .icon-card {
+    position: relative;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 4px 6px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
@@ -586,38 +705,17 @@ function renderMiniAppHtml() {
     user-select: none;
     contain: layout style paint;
   }
-  .task-card .art {
-    width: 100%;
-    max-width: 150px;
-    aspect-ratio: 80 / 36;
-    border-radius: 6px;
-    border: 1px solid #0b0f14;
+  .icon-card .art {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    border: 1px solid rgba(20, 20, 28, 0.08);
   }
-  .task-card .lbl { font-size: 12px; font-weight: 600; text-align: center; }
-
-  /* 26 Reward & Chest Icons Grid */
-  .icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
-  @media (min-width: 500px) { .icon-grid { grid-template-columns: repeat(5, 1fr); } }
-  .icon-card {
-    position: relative;
-    background: var(--card);
-    border: 2px solid var(--border);
-    border-radius: 10px;
-    padding: 6px 4px 5px;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    user-select: none;
-    contain: layout style paint;
-  }
-  .icon-card .art { width: 52px; height: 52px; border-radius: 7px; }
   .icon-card .lbl {
     font-size: 10.5px;
-    font-weight: 600;
+    font-weight: 500;
+    color: var(--ink-2);
     text-align: center;
-    color: #dbe4ef;
     line-height: 1.15;
     max-width: 100%;
     overflow: hidden;
@@ -628,279 +726,415 @@ function renderMiniAppHtml() {
   }
 
   /* Selected States */
-  .sel-inc { border-color: var(--green) !important; background: var(--green-bg) !important; }
-  .sel-exc { border-color: var(--red) !important; background: var(--red-bg) !important; }
+  .sel-inc { border-color: var(--violet-ring) !important; background: var(--violet-soft) !important; }
+  .sel-inc .lbl { color: var(--ink); }
+  .sel-exc { border-color: var(--rose-ring) !important; background: var(--rose-soft) !important; }
+  .sel-exc .lbl { color: #9f1239; }
   .badge {
     position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 20px;
-    height: 20px;
+    top: 5px;
+    right: 5px;
+    width: 18px;
+    height: 18px;
     border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 10px;
+    font-weight: 600;
     display: none;
     align-items: center;
     justify-content: center;
   }
-  .sel-inc .badge { display: flex; background: var(--green); color: #052e16; }
-  .sel-exc .badge { display: flex; background: var(--red); color: #fff; }
+  .sel-inc .badge { display: flex; background: var(--accent-grad); color: #fff; }
+  .sel-exc .badge { display: flex; background: var(--rose-ring); color: #fff; }
 
-  /* Rule List Cards */
-  .preset-strip {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    scrollbar-width: none;
+  /* Selection Meter Card (Memory selection style) */
+  .meter-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 12px;
   }
-  .preset-strip::-webkit-scrollbar { display: none; }
-  .preset-chip {
-    flex: 0 0 auto;
+  .meter-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .meter-pill {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 9px;
+  }
+  .meter-num {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-size: 32px;
+    line-height: 1.05;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 10px;
+  }
+  .meter-num span { color: var(--muted); font-size: 22px; }
+  .meter-bar {
+    height: 22px;
+    border-radius: 8px;
+    background: var(--blush-track);
+    display: flex;
+    overflow: hidden;
+    gap: 2px;
+    padding: 2px;
+    margin-bottom: 10px;
+  }
+  .meter-seg {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.16s ease;
+  }
+  .meter-seg.t { background: var(--accent-seg-1); }
+  .meter-seg.r { background: var(--accent-seg-2); }
+  .meter-seg.x { background: var(--accent-seg-3); }
+  .meter-legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .legend-pill {
+    font-size: 11px;
+    color: var(--ink-2);
+    background: var(--pill-bg);
+    border-radius: 999px;
+    padding: 3px 9px;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 10px;
-    padding: 5px 10px 5px 6px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
+    gap: 5px;
   }
-  .preset-ico-r { width: 22px; height: 22px; border-radius: 4px; flex-shrink: 0; }
-  .preset-ico-t { width: 40px; height: 18px; border-radius: 4px; flex-shrink: 0; }
+  .ldot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .ldot.t { background: #36229c; }
+  .ldot.r { background: #c567d4; }
+  .ldot.x { background: #e1487a; }
+  .ldot.e { background: #e5b7d5; }
 
-  .rule-list { display: flex; flex-direction: column; gap: 10px; }
-  .rule-card {
-    background: var(--card);
+  /* Rule Rows (Recommended for this task style) */
+  .row-stack { display: flex; flex-direction: column; gap: 8px; }
+  .rule-row {
+    background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 12px;
+    border-radius: 13px;
+    padding: 11px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
   }
-  .rule-card.disabled { opacity: 0.55; }
-  .rule-left { min-width: 0; flex: 1; }
-  .rule-icons { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 6px; }
-  .mini-t { width: 56px; height: 25px; border-radius: 4px; border: 1px solid #0b0f14; }
-  .mini-r { width: 26px; height: 26px; border-radius: 5px; border: 1px solid #0b0f14; }
-  .mini-exc { border-color: var(--red); opacity: 0.65; }
-  .mini-sep { color: var(--muted); font-size: 11px; font-weight: 700; padding: 0 2px; }
-  .rule-desc { font-size: 12.5px; font-weight: 600; color: var(--text); }
-  .rule-code { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; margin-top: 2px; }
-  .rule-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .rule-row.disabled { opacity: 0.56; }
+  .icon-tray {
+    min-width: 40px;
+    min-height: 40px;
+    max-width: 96px;
+    background: var(--group);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .mini-t { width: 46px; height: 21px; border-radius: 4px; }
+  .mini-r { width: 26px; height: 26px; border-radius: 5px; }
+  .mini-exc { outline: 1.5px solid var(--rose-ring); opacity: 0.72; }
+  .row-body { min-width: 0; flex: 1; }
+  .row-title-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .row-title {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .tag-pill {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    background: var(--pill-bg);
+    border-radius: 999px;
+    padding: 2px 7px;
+  }
+  .row-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
+  /* Signature Indigo-Violet-Pink Gradient Switch */
   .switch {
     position: relative;
-    width: 42px;
-    height: 24px;
+    width: 40px;
+    height: 22px;
     border-radius: 999px;
-    background: #334155;
+    background: #e2e2ea;
     border: none;
     cursor: pointer;
     padding: 0;
+    transition: background 0.14s ease;
   }
-  .switch.on { background: var(--green); }
+  .switch.on { background: var(--accent-grad); }
   .switch::after {
     content: "";
     position: absolute;
-    top: 3px;
-    left: 3px;
+    top: 2px;
+    left: 2px;
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #fff;
-    transition: transform 0.12s ease;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    transition: transform 0.14s ease;
   }
   .switch.on::after { transform: translateX(18px); }
-  .del-btn {
-    border: 1px solid #5c262d;
-    background: #2c171b;
-    color: #fca5a5;
+
+  .icon-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    width: 28px;
+    height: 28px;
     border-radius: 8px;
-    width: 32px;
-    height: 32px;
     cursor: pointer;
-    font-size: 14px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    padding: 0;
   }
+  .icon-btn:active { background: var(--rose-soft); color: var(--rose-ring); }
 
+  .preset-add {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .preset-add:active { background: var(--violet-soft); border-color: var(--violet-ring); color: var(--violet-ring); }
+
+  /* Sticky Clean Bottom Composer Bar */
   .bottom-bar {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 40;
-    background: #101720;
+    background: var(--surface);
     border-top: 1px solid var(--border);
-    padding: 8px 12px 12px;
+    padding: 10px 14px 14px;
   }
-  .bottom-inner { max-width: 680px; margin: 0 auto; }
-  .preview-line {
-    font-size: 12px;
-    color: #cbd5e1;
-    margin-bottom: 8px;
+  .bottom-inner {
+    max-width: 540px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .preview-box { min-width: 0; flex: 1; }
+  .preview-kicker { font-size: 11px; color: var(--muted); }
+  .preview-text {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .preview-line b { color: var(--gold); }
-  .bottom-btns { display: grid; grid-template-columns: 105px 1fr; gap: 8px; }
-  .btn-clear {
-    border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--text);
-    border-radius: 10px;
-    padding: 10px;
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .btn-save {
+  .btn-primary {
     border: none;
-    background: #22c55e;
-    color: #052e16;
-    border-radius: 10px;
-    padding: 10px;
-    font-weight: 700;
-    font-size: 14px;
+    background: var(--accent-grad);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 10px 18px;
+    border-radius: 11px;
     cursor: pointer;
+    flex-shrink: 0;
   }
-  .btn-save:disabled { background: #263244; color: #64748b; cursor: not-allowed; }
+  .btn-primary:disabled { background: #e8e8ee; color: var(--muted); cursor: not-allowed; }
 
   .toast {
     position: fixed;
-    top: 62px;
+    top: 14px;
     left: 50%;
     transform: translateX(-50%);
-    background: #1e293b;
-    border: 1px solid var(--gold);
-    color: #fff;
+    background: var(--ink);
+    color: #ffffff;
     padding: 8px 14px;
     border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 500;
     z-index: 99;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.15s ease;
+    transition: opacity 0.14s ease;
     max-width: 90%;
     text-align: center;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
   }
   .toast.show { opacity: 1; }
   .empty-box {
     text-align: center;
-    padding: 24px 14px;
+    padding: 24px 12px;
     color: var(--muted);
-    background: var(--panel);
-    border: 1px dashed var(--border);
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
     border-radius: 12px;
+    font-size: 13px;
   }
   .hidden { display: none !important; }
-  .reset-wrap { margin-top: 14px; text-align: center; }
-  .btn-ghost {
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--muted);
-    padding: 7px 14px;
-    border-radius: 8px;
-    font-size: 12px;
-    cursor: pointer;
-  }
 </style>
 </head>
 <body>
-  <div class="topbar">
-    <div class="header-row">
-      <div class="title">🎮 Hell Event Filter</div>
-      <div class="header-actions">
-        <button id="btnPause" class="pill-btn active-run" onclick="togglePause()">🟢 Đang chạy</button>
-        <button class="pill-btn" onclick="runTest()">🧪 Test</button>
-      </div>
-    </div>
-    <div class="tabs">
-      <button id="tabBuild" class="tab active" onclick="switchTab('build')">➕ Chọn bằng hình</button>
-      <button id="tabList" class="tab" onclick="switchTab('list')">📋 Đang cài (<span id="ruleCount">...</span>)</button>
-    </div>
-  </div>
-
   <div id="toast" class="toast"></div>
 
-  <div class="container">
+  <div class="sheet">
+    <div class="head">
+      <div>
+        <h1 class="serif-title">Hell composer</h1>
+        <p class="subtitle">Chọn nhiệm vụ và vật phẩm muốn nhận thông báo.</p>
+      </div>
+      <div class="head-tools">
+        <button id="btnPause" class="chip-btn" onclick="togglePause()">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">Đang chạy</span>
+        </button>
+        <button class="chip-btn" onclick="runTest()">Test</button>
+      </div>
+    </div>
+
+    <div class="seg-wrap">
+      <button id="tabBuild" class="seg-btn active" onclick="switchTab('build')">Tạo bộ lọc</button>
+      <button id="tabList" class="seg-btn" onclick="switchTab('list')">Đang cài (<span id="ruleCount">...</span>)</button>
+      <button id="tabPresets" class="seg-btn" onclick="switchTab('presets')">Mẫu nhanh</button>
+    </div>
+
     <div id="errBox" class="empty-box hidden"></div>
 
+    <!-- TAB 1: VISUAL COMPOSER -->
     <div id="viewBuild">
-      <div class="section">
-        <div class="section-head">
-          <div>
-            <div class="section-title">🎯 NHIỆM VỤ (7 loại)</div>
-            <div class="section-sub">Để trống = mọi nhiệm vụ · Chạm hình để chọn</div>
+      <div class="meter-card">
+        <div class="meter-top">
+          <span class="group-label">Lựa chọn hiện tại</span>
+          <span id="meterPill" class="meter-pill">0 / 33 mục</span>
+        </div>
+        <div class="meter-num"><b id="meterCount">0</b> <span>/ 33 mục</span></div>
+        <div class="meter-bar">
+          <div id="segT" class="meter-seg t" style="width:0%"></div>
+          <div id="segR" class="meter-seg r" style="width:0%"></div>
+          <div id="segX" class="meter-seg x" style="width:0%"></div>
+        </div>
+        <div class="meter-legend">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <span class="legend-pill"><span class="ldot t"></span>Nhiệm vụ</span>
+            <span class="legend-pill"><span class="ldot r"></span>Thưởng</span>
+            <span class="legend-pill"><span class="ldot x"></span>Loại trừ</span>
           </div>
-          <div class="mode-switch">
-            <button id="modeInc" class="mode-btn inc-on" onclick="setTaskMode('inc')">✅ Nhận</button>
-            <button id="modeExc" class="mode-btn" onclick="setTaskMode('exc')">🚫 Loại trừ</button>
+          <button class="link-btn" onclick="clearDraft()">Xóa chọn</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-head">
+          <span class="group-label">Nhiệm vụ (để trống = tất cả)</span>
+          <div class="mini-seg">
+            <button id="modeInc" class="inc-on" onclick="setTaskMode('inc')">Nhận</button>
+            <button id="modeExc" onclick="setTaskMode('exc')">Loại trừ</button>
           </div>
         </div>
         <div id="taskGrid" class="task-grid"></div>
       </div>
 
-      <div class="section">
-        <div class="section-head">
-          <div>
-            <div class="section-title">🎁 PHẦN THƯỞNG ƯU TIÊN (13 loại)</div>
-            <div class="section-sub">Để trống = mọi phần thưởng</div>
-          </div>
+      <div class="group">
+        <div class="group-head">
+          <span class="group-label">Phần thưởng ưu tiên (13)</span>
         </div>
         <div id="priorityGrid" class="icon-grid"></div>
       </div>
 
-      <div class="section">
-        <div class="section-head">
-          <div>
-            <div class="section-title">📦 RƯƠNG QUÁI (13 loại)</div>
-            <div class="section-sub">Chạm thẳng icon rương muốn săn</div>
-          </div>
+      <div class="group">
+        <div class="group-head">
+          <span class="group-label">Rương quái (13)</span>
         </div>
         <div id="chestGrid" class="icon-grid"></div>
       </div>
     </div>
 
+    <!-- TAB 2: ACTIVE RULES -->
     <div id="viewList" class="hidden">
-      <div class="section">
-        <div class="section-head">
-          <div class="section-title">⚡ THÊM NHANH 1 CHẠM</div>
+      <div class="group">
+        <div class="group-head">
+          <span class="group-label">Bộ lọc đang áp dụng</span>
+          <button class="link-btn" onclick="resetRules()">đặt lại mặc định</button>
         </div>
-        <div id="presetStrip" class="preset-strip"></div>
-      </div>
-
-      <div class="section">
-        <div class="section-head">
-          <div class="section-title">📋 DANH SÁCH BỘ LỌC CỦA BẠN</div>
-          <div class="section-sub" id="lastPostInfo"></div>
-        </div>
-        <div id="ruleList" class="rule-list">
+        <div id="ruleList" class="row-stack">
           <div class="empty-box">Đang tải bộ lọc...</div>
         </div>
-        <div class="reset-wrap">
-          <button class="btn-ghost" onclick="resetRules()">🔄 Khôi phục mặc định (Cổ vật)</button>
+      </div>
+
+      <div class="meter-card">
+        <div class="meter-top">
+          <span class="group-label">Tình trạng bộ lọc</span>
+          <span id="lastPostInfo" class="meter-pill">Bài gần nhất: —</span>
         </div>
+        <div class="meter-num"><b id="activeRatio">0</b> <span id="totalRatio">/ 0 bộ lọc bật</span></div>
+        <div class="meter-bar">
+          <div id="segActive" class="meter-seg t" style="width:0%"></div>
+        </div>
+        <div class="meter-legend">
+          <span class="legend-pill"><span class="ldot t"></span>Đang bật</span>
+          <span class="legend-pill"><span class="ldot e"></span>Đang tắt</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: PRESETS -->
+    <div id="viewPresets" class="hidden">
+      <div class="group">
+        <div class="group-head">
+          <span class="group-label">Mẫu gợi ý thêm nhanh 1 chạm</span>
+        </div>
+        <div id="presetList" class="row-stack"></div>
       </div>
     </div>
   </div>
 
+  <!-- STICKY COMPOSER SAVE BAR -->
   <div id="bottomBar" class="bottom-bar">
     <div class="bottom-inner">
-      <div id="previewLine" class="preview-line">👉 Chạm vào hình ở trên để tạo bộ lọc mới...</div>
-      <div class="bottom-btns">
-        <button class="btn-clear" onclick="clearDraft()">🧹 Xóa chọn</button>
-        <button id="btnSave" class="btn-save" disabled onclick="saveDraft()">💾 Lưu bộ lọc</button>
+      <div class="preview-box">
+        <div class="preview-kicker">Quy tắc sẽ lưu</div>
+        <div id="previewLine" class="preview-text">Chạm vào hình để bắt đầu chọn</div>
       </div>
+      <button id="btnSave" class="btn-primary" disabled onclick="saveDraft()">Lưu bộ lọc</button>
     </div>
   </div>
 
@@ -910,8 +1144,17 @@ CATALOG.byCode = {};
 CATALOG.tasks.forEach((t) => { t.kind = "t"; CATALOG.byCode[t.code] = t; });
 CATALOG.rewards.forEach((r) => { r.kind = "r"; CATALOG.byCode[r.code] = r; });
 
+const TRASH_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+
 const tg = window.Telegram?.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+if (tg) {
+  tg.ready();
+  tg.expand();
+  try {
+    tg.setHeaderColor("#f5f5f7");
+    tg.setBackgroundColor("#f5f5f7");
+  } catch {}
+}
 
 let STATE = null;
 let TASK_MODE = "inc";
@@ -919,7 +1162,6 @@ let DRAFT = { incTasks: new Set(), excTasks: new Set(), incRewards: new Set() };
 let CURRENT_TAB = new URLSearchParams(location.search).get("tab") === "list" ? "list" : "build";
 let SAVING = false;
 
-// Direct DOM references -> O(1) class toggles on tap, ZERO innerHTML rebuilds!
 const CARD_ELS = new Map();
 const BADGE_ELS = new Map();
 
@@ -952,10 +1194,8 @@ async function api(path, body = null) {
   return data;
 }
 
-// Build picker & preset DOM ONCE synchronously at t = 0ms
 function initStaticDom() {
-  const tGrid = document.getElementById("taskGrid");
-  tGrid.innerHTML = CATALOG.tasks.map((t) =>
+  document.getElementById("taskGrid").innerHTML = CATALOG.tasks.map((t) =>
     '<div class="task-card" data-code="' + t.code + '" onclick="toggleTask(\\'' + t.code + '\\')">' +
       '<div class="badge">✓</div>' +
       '<div class="art sp-t sp-t-' + t.idx + '"></div>' +
@@ -981,14 +1221,21 @@ function initStaticDom() {
     BADGE_ELS.set(code, el.querySelector(".badge"));
   });
 
-  document.getElementById("presetStrip").innerHTML = CATALOG.presets.map((p) => {
+  document.getElementById("presetList").innerHTML = CATALOG.presets.map((p) => {
     const it = CATALOG.byCode[p.icon];
     const ico = it
       ? (it.kind === "t"
-          ? '<span class="preset-ico-t sp-t sp-t-' + it.idx + '"></span>'
-          : '<span class="preset-ico-r sp-r sp-r-' + it.idx + '"></span>')
+          ? '<span class="mini-t sp-t sp-t-' + it.idx + '"></span>'
+          : '<span class="mini-r sp-r sp-r-' + it.idx + '"></span>')
       : "";
-    return '<button class="preset-chip" onclick="addPreset(\\'' + p.id + '\\')">' + ico + '<span>' + p.label + '</span></button>';
+    return '<div class="rule-row">' +
+      '<div class="icon-tray">' + ico + '</div>' +
+      '<div class="row-body">' +
+        '<div class="row-title">' + p.label + '</div>' +
+        '<div class="row-sub">' + p.expr + '</div>' +
+      '</div>' +
+      '<button class="preset-add" onclick="addPreset(\\'' + p.id + '\\')">Thêm</button>' +
+    '</div>';
   }).join("");
 }
 
@@ -1000,7 +1247,7 @@ function updateCardVisual(code) {
   const isExc = DRAFT.excTasks.has(code);
   el.classList.toggle("sel-inc", isInc);
   el.classList.toggle("sel-exc", isExc);
-  if (isExc) badge.textContent = "✕";
+  if (isExc) badge.textContent = "×";
   else if (isInc) badge.textContent = "✓";
 }
 
@@ -1018,23 +1265,36 @@ function buildDraftExpr() {
   return { expr, incT, excT, incR };
 }
 
-function updatePreviewBar() {
+function updatePreviewAndMeter() {
+  const nT = DRAFT.incTasks.size;
+  const nR = DRAFT.incRewards.size;
+  const nX = DRAFT.excTasks.size;
+  const total = nT + nR + nX;
+
+  document.getElementById("meterCount").textContent = String(total);
+  document.getElementById("meterPill").textContent = total + " / 33 mục";
+  // Give visible proportional segments scaled cleanly against 12 items max visual fill
+  const denom = Math.max(total, 8);
+  document.getElementById("segT").style.width = (nT ? Math.max(8, (nT / denom) * 100) : 0) + "%";
+  document.getElementById("segR").style.width = (nR ? Math.max(8, (nR / denom) * 100) : 0) + "%";
+  document.getElementById("segX").style.width = (nX ? Math.max(8, (nX / denom) * 100) : 0) + "%";
+
   const built = buildDraftExpr();
   const prevEl = document.getElementById("previewLine");
   const btnSave = document.getElementById("btnSave");
   if (!built) {
-    prevEl.innerHTML = "👉 Chạm vào hình ở trên để tạo bộ lọc mới...";
+    prevEl.textContent = "Chạm vào hình để bắt đầu chọn";
     btnSave.disabled = true;
-    btnSave.textContent = "💾 Lưu bộ lọc";
+    btnSave.textContent = "Lưu bộ lọc";
   } else {
     const segs = [];
     if (built.incT.length) segs.push(built.incT.map((c) => CATALOG.byCode[c].short).join(" / "));
     if (built.incR.length) segs.push(built.incR.map((c) => CATALOG.byCode[c].short).join(" / "));
     let txt = segs.length ? segs.join(" + ") : "Mọi sự kiện";
-    if (built.excT.length) txt += " (trừ " + built.excT.map((c) => CATALOG.byCode[c].short).join(", ") + ")";
-    prevEl.innerHTML = "✨ <b>Bộ lọc:</b> " + txt;
+    if (built.excT.length) txt += " · trừ " + built.excT.map((c) => CATALOG.byCode[c].short).join(", ");
+    prevEl.textContent = txt;
     btnSave.disabled = SAVING;
-    btnSave.textContent = SAVING ? "⏳ Đang lưu..." : "💾 Lưu bộ lọc";
+    btnSave.textContent = SAVING ? "Đang lưu..." : "Lưu bộ lọc";
   }
 }
 
@@ -1042,16 +1302,18 @@ function switchTab(tab) {
   CURRENT_TAB = tab;
   document.getElementById("tabBuild").classList.toggle("active", tab === "build");
   document.getElementById("tabList").classList.toggle("active", tab === "list");
+  document.getElementById("tabPresets").classList.toggle("active", tab === "presets");
   document.getElementById("viewBuild").classList.toggle("hidden", tab !== "build");
   document.getElementById("viewList").classList.toggle("hidden", tab !== "list");
+  document.getElementById("viewPresets").classList.toggle("hidden", tab !== "presets");
   document.getElementById("bottomBar").classList.toggle("hidden", tab !== "build");
   haptic("selection");
 }
 
 function setTaskMode(mode) {
   TASK_MODE = mode;
-  document.getElementById("modeInc").className = "mode-btn" + (mode === "inc" ? " inc-on" : "");
-  document.getElementById("modeExc").className = "mode-btn" + (mode === "exc" ? " exc-on" : "");
+  document.getElementById("modeInc").className = mode === "inc" ? "inc-on" : "";
+  document.getElementById("modeExc").className = mode === "exc" ? "exc-on" : "";
   haptic("selection");
 }
 
@@ -1064,7 +1326,7 @@ function toggleTask(code) {
     else { DRAFT.excTasks.add(code); DRAFT.incTasks.delete(code); }
   }
   updateCardVisual(code);
-  updatePreviewBar();
+  updatePreviewAndMeter();
   haptic("selection");
 }
 
@@ -1072,7 +1334,7 @@ function toggleReward(code) {
   if (DRAFT.incRewards.has(code)) DRAFT.incRewards.delete(code);
   else DRAFT.incRewards.add(code);
   updateCardVisual(code);
-  updatePreviewBar();
+  updatePreviewAndMeter();
   haptic("selection");
 }
 
@@ -1080,79 +1342,84 @@ function clearDraft() {
   const touched = [...DRAFT.incTasks, ...DRAFT.excTasks, ...DRAFT.incRewards];
   DRAFT = { incTasks: new Set(), excTasks: new Set(), incRewards: new Set() };
   touched.forEach(updateCardVisual);
-  updatePreviewBar();
+  updatePreviewAndMeter();
   haptic("selection");
 }
 
 function renderHeaderAndList() {
   if (!STATE) return;
+  const totalCnt = STATE.rules.length;
   const enabledCnt = STATE.rules.filter((r) => r.enabled).length;
-  document.getElementById("ruleCount").textContent = enabledCnt + "/" + STATE.rules.length;
+  document.getElementById("ruleCount").textContent = String(totalCnt);
+  document.getElementById("activeRatio").textContent = String(enabledCnt);
+  document.getElementById("totalRatio").textContent = "/ " + totalCnt + " bộ lọc bật";
+  document.getElementById("segActive").style.width = (totalCnt ? (enabledCnt / totalCnt) * 100 : 0) + "%";
 
-  const btnPause = document.getElementById("btnPause");
-  if (STATE.paused) {
-    btnPause.textContent = "⏸️ Tạm dừng";
-    btnPause.className = "pill-btn paused";
-  } else {
-    btnPause.textContent = "🟢 Đang chạy";
-    btnPause.className = "pill-btn active-run";
-  }
+  document.getElementById("statusDot").className = "dot" + (STATE.paused ? " paused" : "");
+  document.getElementById("statusText").textContent = STATE.paused ? "Tạm dừng" : "Đang chạy";
 
   const lastId = STATE.last_checked?.post_id;
-  document.getElementById("lastPostInfo").textContent = lastId ? ("Bài gần nhất: #" + lastId) : "";
+  document.getElementById("lastPostInfo").textContent = lastId ? ("Bài gần nhất #" + lastId) : "Chưa kiểm tra";
 
   const listEl = document.getElementById("ruleList");
-  if (!STATE.rules.length) {
-    listEl.innerHTML = '<div class="empty-box">Chưa có bộ lọc nào.<br/>Chuyển sang tab <b>➕ Chọn bằng hình</b> để tạo ngay!</div>';
+  if (!totalCnt) {
+    listEl.innerHTML = '<div class="empty-box">Chưa có bộ lọc nào. Chuyển sang <b>Tạo bộ lọc</b> để chọn hình.</div>';
     return;
   }
 
   listEl.innerHTML = STATE.rules.map((r) => {
     const iconBits = [];
-    (r.include || []).forEach((grp, gIdx) => {
-      if (gIdx > 0) iconBits.push('<span class="mini-sep">+</span>');
+    let itemCount = 0;
+    (r.include || []).forEach((grp) => {
       grp.forEach((code) => {
         const it = CATALOG.byCode[code];
         if (!it) return;
-        iconBits.push(it.kind === "t"
-          ? '<span class="mini-t sp-t sp-t-' + it.idx + '" title="' + it.short + '"></span>'
-          : '<span class="mini-r sp-r sp-r-' + it.idx + '" title="' + it.short + '"></span>');
+        itemCount++;
+        if (iconBits.length < 4) {
+          iconBits.push(it.kind === "t"
+            ? '<span class="mini-t sp-t sp-t-' + it.idx + '"></span>'
+            : '<span class="mini-r sp-r sp-r-' + it.idx + '"></span>');
+        }
       });
     });
     if (r.exclude && r.exclude.length) {
-      iconBits.push('<span class="mini-sep">🚫</span>');
       r.exclude.forEach((code) => {
         const it = CATALOG.byCode[code];
         if (!it) return;
-        iconBits.push(it.kind === "t"
-          ? '<span class="mini-t mini-exc sp-t sp-t-' + it.idx + '" title="Trừ ' + it.short + '"></span>'
-          : '<span class="mini-r mini-exc sp-r sp-r-' + it.idx + '" title="Trừ ' + it.short + '"></span>');
+        itemCount++;
+        if (iconBits.length < 4) {
+          iconBits.push(it.kind === "t"
+            ? '<span class="mini-t mini-exc sp-t sp-t-' + it.idx + '"></span>'
+            : '<span class="mini-r mini-exc sp-r sp-r-' + it.idx + '"></span>');
+        }
       });
     }
 
-    const humanParts = (r.include || []).map((g) => g.includes("*") ? "Mọi sự kiện" : g.map((c) => CATALOG.byCode[c]?.short || c).join(" hoặc "));
-    let desc = humanParts.join(" + ");
+    const humanParts = (r.include || []).map((g) => g.includes("*") ? "Mọi sự kiện" : g.map((c) => CATALOG.byCode[c]?.short || c).join(" / "));
+    let title = humanParts.join(" + ");
     if (r.exclude && r.exclude.length) {
-      desc += " (trừ " + r.exclude.map((c) => CATALOG.byCode[c]?.short || c).join(", ") + ")";
+      title += " · trừ " + r.exclude.map((c) => CATALOG.byCode[c]?.short || c).join(", ");
     }
 
-    return '<div class="rule-card' + (r.enabled ? '' : ' disabled') + '">' +
-      '<div class="rule-left">' +
-        '<div class="rule-icons">' + iconBits.join("") + '</div>' +
-        '<div class="rule-desc">#' + r.id + ' · ' + desc + '</div>' +
-        '<div class="rule-code">' + r.expr + '</div>' +
+    return '<div class="rule-row' + (r.enabled ? '' : ' disabled') + '">' +
+      '<div class="icon-tray">' + (iconBits.join("") || '<span class="tag-pill">All</span>') + '</div>' +
+      '<div class="row-body">' +
+        '<div class="row-title-line">' +
+          '<span class="row-title">' + title + '</span>' +
+          '<span class="tag-pill">#' + r.id + ' · ' + itemCount + ' mục</span>' +
+        '</div>' +
+        '<div class="row-sub">' + r.expr + '</div>' +
       '</div>' +
-      '<div class="rule-right">' +
+      '<div class="row-right">' +
+        '<button class="icon-btn" onclick="deleteRule(' + r.id + ')" aria-label="Xóa">' + TRASH_SVG + '</button>' +
         '<button class="switch' + (r.enabled ? ' on' : '') + '" onclick="toggleRule(' + r.id + ')" aria-label="Bật tắt"></button>' +
-        '<button class="del-btn" onclick="deleteRule(' + r.id + ')" aria-label="Xóa">🗑️</button>' +
       '</div>' +
     '</div>';
   }).join("");
 }
 
-// Optimistic queue so rapid toggles/deletes feel 0ms instant & serialize safely to Gist
 let syncChain = Promise.resolve();
-function enqueueOptimistic(optimisticFn, payload, onDone = null) {
+function enqueueOptimistic(optimisticFn, payload) {
   const prev = STATE ? JSON.parse(JSON.stringify(STATE)) : null;
   if (optimisticFn && STATE) {
     optimisticFn();
@@ -1166,13 +1433,12 @@ function enqueueOptimistic(optimisticFn, payload, onDone = null) {
       if (res.state) STATE = res.state;
       renderHeaderAndList();
       if (res.message) showToast(res.message);
-      if (onDone) onDone(res);
     } catch (err) {
       if (prev) {
         STATE = prev;
         renderHeaderAndList();
       }
-      showToast("❌ " + err.message);
+      showToast("Lỗi: " + err.message);
       haptic("error");
     }
   });
@@ -1182,7 +1448,7 @@ async function saveDraft() {
   const built = buildDraftExpr();
   if (!built || SAVING) return;
   SAVING = true;
-  updatePreviewBar();
+  updatePreviewAndMeter();
   try {
     const res = await api("/api/action", { type: "add_rule", expr: built.expr });
     if (res.state) STATE = res.state;
@@ -1192,52 +1458,39 @@ async function saveDraft() {
     if (res.message) showToast(res.message);
     haptic("success");
   } catch (err) {
-    showToast("❌ " + err.message);
+    showToast("Lỗi: " + err.message);
     haptic("error");
   } finally {
     SAVING = false;
-    updatePreviewBar();
+    updatePreviewAndMeter();
   }
 }
 
-function addPreset(id) {
-  enqueueOptimistic(null, { type: "add_preset", id });
-}
-
+function addPreset(id) { enqueueOptimistic(null, { type: "add_preset", id }); }
 function toggleRule(id) {
   enqueueOptimistic(() => {
     const r = STATE.rules.find((x) => x.id === id);
     if (r) r.enabled = !r.enabled;
   }, { type: "toggle_rule", id });
 }
-
 function deleteRule(id) {
   enqueueOptimistic(() => {
     STATE.rules = STATE.rules.filter((x) => x.id !== id);
   }, { type: "delete_rule", id });
 }
-
-function resetRules() {
-  enqueueOptimistic(null, { type: "reset_rules" });
-}
-
+function resetRules() { enqueueOptimistic(null, { type: "reset_rules" }); }
 function togglePause() {
-  enqueueOptimistic(() => {
-    STATE.paused = !STATE.paused;
-  }, { type: "toggle_pause" });
+  enqueueOptimistic(() => { STATE.paused = !STATE.paused; }, { type: "toggle_pause" });
 }
-
 function runTest() {
-  showToast("🧪 Đang kích hoạt test...");
+  showToast("Đang gửi yêu cầu kiểm tra...");
   enqueueOptimistic(null, { type: "test_live" });
 }
 
-// 1. Render all 33 game icons synchronously at t=0ms
 initStaticDom();
 switchTab(CURRENT_TAB);
-updatePreviewBar();
+updatePreviewAndMeter();
 
-// 2. Load saved Gist state in background
 api("/api/state")
   .then((data) => {
     STATE = data.state;
@@ -1246,9 +1499,10 @@ api("/api/state")
   .catch((err) => {
     const box = document.getElementById("errBox");
     box.classList.remove("hidden");
-    box.innerHTML = "🔒 <b>" + err.message + "</b><br/><br/>Hãy mở giao diện này trực tiếp từ nút <b>🎨 Bộ lọc</b> trong Telegram bot.";
+    box.innerHTML = "<b>" + err.message + "</b><br/><br/>Hãy mở giao diện này trực tiếp từ Telegram bot.";
     document.getElementById("viewBuild").classList.add("hidden");
     document.getElementById("viewList").classList.add("hidden");
+    document.getElementById("viewPresets").classList.add("hidden");
     document.getElementById("bottomBar").classList.add("hidden");
   });
 </script>

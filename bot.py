@@ -26,6 +26,8 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 IMAGE_FETCH_ATTEMPTS = 4
 IMAGE_FETCH_BACKOFF_SECONDS = 1
 MAX_NOTIFIED_HISTORY = 100
+MAX_UNKNOWN_HASHES = 60
+UNKNOWN_HASH_MAX_DIST = 6
 MAX_RULES = 30
 COMMANDS_VERSION = 2
 
@@ -156,6 +158,72 @@ def _best_template(crop: np.ndarray, templates: dict):
     return best_code, best_score
 
 
+def compute_ahash(img: np.ndarray) -> str:
+    """64-bit perceptual average hash (16 hex chars), robust to JPEG re-encoding."""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    small = cv2.resize(gray, (8, 8), interpolation=cv2.INTER_AREA)
+    bits = (small >= small.mean()).ravel()
+    val = 0
+    for b in bits:
+        val = (val << 1) | int(bool(b))
+    return f"{val:016x}"
+
+
+def hamming_hex(a: str, b: str) -> int:
+    try:
+        return (int(a, 16) ^ int(b, 16)).bit_count()
+    except ValueError:
+        return 64
+
+
+def is_seen_unknown(sig: str, seen_hashes: list) -> bool:
+    return any(hamming_hex(sig, old) <= UNKNOWN_HASH_MAX_DIST for old in seen_hashes)
+
+
+def render_unknown_collage(raw_image: bytes, unknown_crops: list) -> bytes:
+    """Draw red highlight boxes around unknown icons on the original image + 2x zoom strip below."""
+    img = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise RuntimeError("Cannot decode image for unknown collage")
+    if (img.shape[1], img.shape[0]) != (500, 249):
+        img = cv2.resize(img, (500, 249), interpolation=cv2.INTER_AREA)
+
+    annotated = img.copy()
+    for idx, item in enumerate(unknown_crops, 1):
+        x, y, w, h = item["bbox"]
+        cv2.rectangle(annotated, (max(0, x - 2), max(0, y - 2)), (min(499, x + w + 1), min(248, y + h + 1)), (60, 60, 245), 2)
+        cv2.putText(annotated, f"#{idx}", (max(2, x), max(14, y - 4)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (60, 60, 245), 1, cv2.LINE_AA)
+
+    # Bottom zoom strip showing each unknown crop enlarged cleanly
+    strip_h = 128
+    strip = np.full((strip_h, 500, 3), (30, 34, 42), dtype=np.uint8)
+    cx = 12
+    for idx, item in enumerate(unknown_crops[:4], 1):
+        crop = item["crop"]
+        ch, cw = crop.shape[:2]
+        scale = min(110 / cw, 78 / ch)
+        nw, nh = max(1, int(round(cw * scale))), max(1, int(round(ch * scale)))
+        if cx + nw + 12 > 500:
+            break
+        zoomed = cv2.resize(crop, (nw, nh), interpolation=cv2.INTER_NEAREST)
+        cy = 12 + (78 - nh) // 2
+        strip[cy:cy + nh, cx:cx + nw] = zoomed
+        cv2.rectangle(strip, (cx - 1, cy - 1), (cx + nw, cy + nh), (90, 100, 120), 1)
+        kind_lbl = "Task" if item["kind"] == "task" else "Reward"
+        cv2.putText(strip, f"#{idx} {kind_lbl}", (cx, 108),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.40, (235, 240, 248), 1, cv2.LINE_AA)
+        cv2.putText(strip, f"max {item['best_score']:.2f}", (cx, 122),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.36, (165, 178, 198), 1, cv2.LINE_AA)
+        cx += max(nw, 96) + 14
+
+    combined = np.vstack([annotated, strip])
+    ok, encoded = cv2.imencode(".jpg", combined, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    if not ok:
+        raise RuntimeError("Failed to encode unknown collage")
+    return encoded.tobytes()
+
+
 def classify_hell_image(raw: bytes, hashtags=None, catalog: Catalog = None):
     """Classify task banners and reward icons from a t.me/LMEvents #Hell image."""
     catalog = catalog or get_catalog()
@@ -175,6 +243,7 @@ def classify_hell_image(raw: bytes, hashtags=None, catalog: Catalog = None):
             "reward_details": [],
             "unknown_tasks": 0,
             "unknown_rewards": 0,
+            "unknown_crops": [],
         }
 
     if (w, h) != (500, 249):
@@ -201,6 +270,7 @@ def classify_hell_image(raw: bytes, hashtags=None, catalog: Catalog = None):
     tasks = []
     task_details = []
     unknown_tasks = 0
+    unknown_crops = []
     t_templates = catalog.task_templates()
 
     for x1, x2 in runs:
@@ -223,6 +293,14 @@ def classify_hell_image(raw: bytes, hashtags=None, catalog: Catalog = None):
         else:
             unknown_tasks += 1
             task_details.append(("unknown_task", round(score, 4)))
+            unknown_crops.append({
+                "kind": "task",
+                "bbox": (x1, y1, x2 - x1, y2 - y1),
+                "crop": norm_crop,
+                "best_code": code,
+                "best_score": round(score, 4),
+                "hash": compute_ahash(norm_crop),
+            })
 
     # 2. Reward icons in fixed 2x5 grid
     rewards = []
@@ -245,6 +323,14 @@ def classify_hell_image(raw: bytes, hashtags=None, catalog: Catalog = None):
             else:
                 unknown_rewards += 1
                 reward_details.append(("unknown_reward", round(score, 4)))
+                unknown_crops.append({
+                    "kind": "reward",
+                    "bbox": (x0, y0, 57, 57),
+                    "crop": inner.copy(),
+                    "best_code": code,
+                    "best_score": round(score, 4),
+                    "hash": compute_ahash(inner),
+                })
 
     # 3. Merge explicit text hashtags as belt-and-suspenders fallback
     for tag in hashtags:
@@ -261,6 +347,7 @@ def classify_hell_image(raw: bytes, hashtags=None, catalog: Catalog = None):
         "reward_details": reward_details,
         "unknown_tasks": unknown_tasks,
         "unknown_rewards": unknown_rewards,
+        "unknown_crops": unknown_crops,
     }
 
 
@@ -376,6 +463,7 @@ def default_state() -> dict:
         "paused": False,
         "last_update_id": 0,
         "notified_ids": [],
+        "seen_unknown_hashes": [],
         "last_checked": {"post_id": 0, "rules_hash": ""},
         "rules": [
             {
@@ -399,6 +487,10 @@ def normalize_state(raw_state: dict) -> dict:
         "paused": bool(raw_state.get("paused", False)),
         "last_update_id": int(raw_state.get("last_update_id", 0) or 0),
         "notified_ids": [int(x) for x in raw_state.get("notified_ids", []) if str(x).isdigit()][-MAX_NOTIFIED_HISTORY:],
+        "seen_unknown_hashes": [
+            str(x).lower() for x in raw_state.get("seen_unknown_hashes", [])
+            if isinstance(x, str) and re.fullmatch(r"[0-9a-fA-F]{16}", x)
+        ][-MAX_UNKNOWN_HASHES:],
         "last_checked": raw_state.get("last_checked") if isinstance(raw_state.get("last_checked"), dict) else {"post_id": 0, "rules_hash": ""},
         "rules": [],
     }
@@ -1017,6 +1109,33 @@ def notify(post: dict, store: StateStore):
         f"unknown=({info['unknown_tasks']},{info['unknown_rewards']})"
     )
 
+    # Alert once per brand-new unrecognized task banner or reward icon (independent of filter rules)
+    seen_hashes = list(state.get("seen_unknown_hashes", []))
+    fresh_unknowns = []
+    for item in info.get("unknown_crops", []):
+        if not is_seen_unknown(item["hash"], seen_hashes):
+            fresh_unknowns.append(item)
+            seen_hashes.append(item["hash"])
+
+    if fresh_unknowns:
+        token, chat_id = _require_telegram_secrets()
+        collage = render_unknown_collage(raw, fresh_unknowns)
+        n_t = sum(1 for u in fresh_unknowns if u["kind"] == "task")
+        n_r = sum(1 for u in fresh_unknowns if u["kind"] == "reward")
+        parts = []
+        if n_t:
+            parts.append(f"{n_t} nhiệm vụ mới")
+        if n_r:
+            parts.append(f"{n_r} phần thưởng mới")
+        u_caption = (
+            f"🆕 <b>PHÁT HIỆN BIỂU TƯỢNG HELL MỚI</b>\n"
+            f"Chưa có trong bộ lọc: {', '.join(parts)} (đã khoanh đỏ + phóng to bên dưới).\n"
+            f"Gửi ảnh này nếu bạn muốn thêm vào bộ mẫu!"
+        )
+        tg_send_photo(token, chat_id, collage, u_caption, post_url=post.get("link"))
+        state["seen_unknown_hashes"] = seen_hashes[-MAX_UNKNOWN_HASHES:]
+        print(f"Sent new unknown-icon alert ({len(fresh_unknowns)} new item(s))")
+
     matched = evaluate_rules(state.get("rules", []), info)
     state["last_checked"] = {"post_id": mid, "rules_hash": cur_hash}
 
@@ -1103,7 +1222,8 @@ def main():
             raise SystemExit("--file is required for test-image")
         tags = HASHTAG_PATTERN.findall(args.hashtags)
         info = classify_hell_image(Path(args.file).read_bytes(), tags, catalog)
-        print(json.dumps(info, ensure_ascii=False, indent=2))
+        printable = {k: v for k, v in info.items() if k != "unknown_crops"}
+        print(json.dumps(printable, ensure_ascii=False, indent=2))
         if args.rule:
             parsed = parse_rule_expr(args.rule, catalog)
             matched = rule_matches({"id": 1, **parsed, "enabled": True}, info)

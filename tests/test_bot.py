@@ -3,6 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import cv2
+import numpy as np
+
 import bot
 
 TESTS_DIR = Path(__file__).resolve().parent
@@ -53,6 +56,37 @@ class TestBotClassification(unittest.TestCase):
         self.assertIn("brilliant_orb", info["rewards"])
         self.assertIn("bright_orb", info["rewards"])
         self.assertIn("talent_orb", info["rewards"])
+
+    def test_unknown_icon_detection_collage_and_dedupe(self):
+        raw = (TESTS_DIR / "hell_sample_2.png").read_bytes()
+        img = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+        # Paint a synthetic brand-new checkerboard banner & neon gradient reward icon
+        for yy in range(8, 42):
+            for xx in range(288, 366):
+                img[yy, xx] = (240, 30, 220) if ((xx // 6 + yy // 6) % 2 == 0) else (20, 230, 40)
+        for yy in range(76, 127):
+            for xx in range(185, 236):
+                img[yy, xx] = (255, 20, 20) if (xx - 185 > yy - 76) else (20, 255, 255)
+        ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        self.assertTrue(ok)
+        mod_raw = buf.tobytes()
+
+        info = bot.classify_hell_image(mod_raw, ["#Hell"], self.catalog)
+        self.assertEqual(info["unknown_tasks"], 1)
+        self.assertEqual(info["unknown_rewards"], 1)
+        self.assertEqual(len(info["unknown_crops"]), 2)
+
+        # Collage builds valid JPEG bytes
+        collage = bot.render_unknown_collage(mod_raw, info["unknown_crops"])
+        decoded = cv2.imdecode(np.frombuffer(collage, dtype=np.uint8), cv2.IMREAD_COLOR)
+        self.assertIsNotNone(decoded)
+        self.assertEqual(decoded.shape, (249 + 128, 500, 3))
+
+        # Hash dedupe recognizes same icon and separates distinct ones
+        h_task = info["unknown_crops"][0]["hash"]
+        h_rew = info["unknown_crops"][1]["hash"]
+        self.assertTrue(bot.is_seen_unknown(h_task, [h_task]))
+        self.assertFalse(bot.is_seen_unknown(h_rew, [h_task]))
 
 
 class TestRuleEngineAndCommands(unittest.TestCase):

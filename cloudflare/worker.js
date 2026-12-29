@@ -18,6 +18,7 @@ import { SPRITE_H, SPRITE_VERSION, SPRITE_W, SPRITE_WEBP_B64 } from "./sprite.js
 const GIST_FILENAME = "hell_bot_state.json";
 const MAX_RULES = 30;
 const MAX_NOTIFIED_HISTORY = 100;
+const MAX_UNKNOWN_HASHES = 60;
 const WEBAPP_MAX_AGE_SECONDS = 86400; // 24 hours
 
 const BOT_COMMANDS = [
@@ -154,6 +155,7 @@ function defaultState() {
     paused: false,
     last_update_id: 0,
     notified_ids: [],
+    seen_unknown_hashes: [],
     last_checked: { post_id: 0, rules_hash: "" },
     rules: [
       { id: 1, expr: "artifact", include: [["artifact"]], exclude: [], enabled: true },
@@ -171,6 +173,9 @@ function normalizeState(raw) {
     last_update_id: Number(raw.last_update_id || 0),
     notified_ids: Array.isArray(raw.notified_ids)
       ? raw.notified_ids.map(Number).filter(Number.isFinite).slice(-MAX_NOTIFIED_HISTORY)
+      : [],
+    seen_unknown_hashes: Array.isArray(raw.seen_unknown_hashes)
+      ? raw.seen_unknown_hashes.filter((x) => typeof x === "string" && /^[0-9a-f]{16}$/i.test(x)).slice(-MAX_UNKNOWN_HASHES)
       : [],
     last_checked: raw.last_checked && typeof raw.last_checked === "object"
       ? raw.last_checked

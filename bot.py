@@ -1009,10 +1009,54 @@ def sync_commands(store: StateStore):
     print(f"Processed {processed} Telegram command(s); paused={state['paused']}")
 
 
+def _send_broadcast_photo_once(token: str, chat_id: str, photo_ref, encoded_jpeg: bytes, post_url: str, lang: str):
+    """Send 1 broadcast photo (reusing Telegram file_id when available). Returns (status_code, file_id_or_None, retry_after)."""
+    btn_text = "🎮 VIEW HELL" if normalize_lang(lang) == "en" else "🎮 XEM HELL NGAY"
+    payload = {
+        "chat_id": chat_id,
+        "caption": "🔥 <b>HELL</b>",
+        "parse_mode": "HTML",
+        "disable_notification": "false",
+        "reply_markup": json.dumps({"inline_keyboard": [[{"text": btn_text, "url": post_url}]]}),
+    }
+    try:
+        if photo_ref:
+            payload["photo"] = photo_ref
+            resp = SESSION.post(f"https://api.telegram.org/bot{token}/sendPhoto", data=payload, timeout=(10, 25))
+        else:
+            resp = SESSION.post(
+                f"https://api.telegram.org/bot{token}/sendPhoto",
+                data=payload,
+                files={"photo": ("hell.jpg", encoded_jpeg, "image/jpeg")},
+                timeout=(10, 25),
+            )
+    except requests.RequestException:
+        return 0, None, 0
+
+    try:
+        data = resp.json()
+    except ValueError:
+        data = {}
+
+    if resp.status_code == 200 and data.get("ok"):
+        photos = (data.get("result") or {}).get("photo") or []
+        fid = photos[-1].get("file_id") if photos else None
+        return 200, fid, 0
+    if resp.status_code == 429:
+        retry = int(((data.get("parameters") or {}).get("retry_after")) or 2)
+        return 429, None, retry
+    return resp.status_code, None, 0
+
+
 def broadcast_via_worker(post: dict, info: dict, raw_image: bytes, worker_url: str, secret: str):
-    """Single-scan -> multi-user fan-out via Cloudflare Worker /api/broadcast."""
-    endpoint = worker_url.rstrip("/") + "/api/broadcast"
-    p = urlparse(endpoint)
+    """
+    Scalable single-scan -> multi-user fan-out:
+      1. Worker evaluates all D1 user rules (0 external Worker subrequests -> scales to 5,000+ users on Free plan!)
+      2. GitHub Actions uploads the JPEG once to get Telegram file_id, fans out at ~25 msg/s with 429 retry
+      3. Worker records broadcast stats and deactivates any 403 blocked users in D1
+    """
+    base = worker_url.rstrip("/")
+    p = urlparse(base)
     if p.scheme != "https" or not p.hostname:
         raise RuntimeError("Invalid WORKER_URL (HTTPS required)")
 
@@ -1027,25 +1071,23 @@ def broadcast_via_worker(post: dict, info: dict, raw_image: bytes, worker_url: s
         "tasks": info["tasks"],
         "rewards": info["rewards"],
         "unknown_hashes": unknown_hashes,
+        "return_targets_only": True,
     }
     try:
         resp = SESSION.post(
-            endpoint,
+            f"{base}/api/broadcast",
             headers={"X-Broadcast-Secret": secret, "Content-Type": "application/json"},
             json=payload,
-            timeout=(10, 55),
+            timeout=(10, 30),
             allow_redirects=False,
         )
     except requests.RequestException:
-        raise RuntimeError("Worker broadcast request failed (details hidden)") from None
+        raise RuntimeError("Worker broadcast lookup failed (details hidden)") from None
     if resp.status_code != 200:
-        raise RuntimeError(f"Worker broadcast failed (HTTP {resp.status_code})")
+        raise RuntimeError(f"Worker broadcast lookup failed (HTTP {resp.status_code})")
     data = resp.json()
-    print(
-        f"Worker broadcast done: post={post['id']}; already={data.get('already_broadcasted')}; "
-        f"matched={data.get('matched_count')}; sent={data.get('sent_count')}"
-    )
 
+    # Alert admin once on any brand-new unknown icon
     fresh_set = set(data.get("fresh_unknown_hashes", []))
     fresh_crops = [item for item in info.get("unknown_crops", []) if item["hash"] in fresh_set]
     if fresh_crops:
@@ -1053,6 +1095,72 @@ def broadcast_via_worker(post: dict, info: dict, raw_image: bytes, worker_url: s
         collage = render_unknown_collage(raw_image, fresh_crops)
         tg_send_photo(token, admin_chat_id, collage, format_unknown_caption(fresh_crops, "en"), post_url=post.get("link"), lang="en")
         print(f"Sent admin unknown-icon alert ({len(fresh_crops)} new item(s))")
+
+    if data.get("already_broadcasted"):
+        print(f"Post {post['id']} already broadcasted. Skipping.")
+        return
+
+    targets = data.get("targets") or []
+    if not targets:
+        print(f"Post {post['id']} matched 0 users (active_users={data.get('total_active_users')}).")
+        return
+
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("Missing TELEGRAM_BOT_TOKEN")
+
+    image = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise RuntimeError("Invalid Telegram image")
+    valid, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 88])
+    if not valid:
+        raise RuntimeError("JPEG encoding failed")
+    jpeg_bytes = encoded.tobytes()
+
+    sent_count = 0
+    cached_file_id = None
+    blocked_ids = []
+
+    for idx, target in enumerate(targets):
+        cid = str(target["chat_id"])
+        lang = target.get("lang", "vi")
+        status, fid, retry_after = _send_broadcast_photo_once(token, cid, cached_file_id, jpeg_bytes, post["link"], lang)
+        if status == 429:
+            time.sleep(min(retry_after, 10))
+            status, fid, _ = _send_broadcast_photo_once(token, cid, cached_file_id, jpeg_bytes, post["link"], lang)
+        if status == 200:
+            sent_count += 1
+            if not cached_file_id and fid:
+                cached_file_id = fid
+        elif status == 403:
+            blocked_ids.append(cid)
+        if idx < len(targets) - 1:
+            time.sleep(0.04)  # ~25 msg/s, safely under Telegram's 30 msg/s global limit
+
+    try:
+        done_resp = SESSION.post(
+            f"{base}/api/broadcast-done",
+            headers={"X-Broadcast-Secret": secret, "Content-Type": "application/json"},
+            json={
+                "post_id": int(post["id"]),
+                "tasks": info["tasks"],
+                "rewards": info["rewards"],
+                "matched_count": len(targets),
+                "sent_count": sent_count,
+                "blocked_chat_ids": blocked_ids,
+            },
+            timeout=(10, 25),
+            allow_redirects=False,
+        )
+        if done_resp.status_code != 200:
+            print(f"WARN: broadcast-done returned HTTP {done_resp.status_code}")
+    except requests.RequestException:
+        print("WARN: broadcast-done callback failed (details hidden)")
+
+    print(
+        f"Multi-user fan-out complete: post={post['id']}; matched={len(targets)}; "
+        f"sent={sent_count}; pruned_blocked={len(blocked_ids)}"
+    )
 
 
 def notify(post: dict, store: StateStore):

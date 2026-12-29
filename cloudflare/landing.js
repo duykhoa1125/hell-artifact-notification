@@ -167,8 +167,9 @@ export function renderLandingHtml(env = {}, origin = "") {
   }
   @media (min-width: 840px) {
     .hero-wrap { padding: 78px 0 84px; }
-    .hero-grid { grid-template-columns: 1.05fr 0.95fr; gap: 56px; }
+    .hero-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 56px; }
   }
+  .hero-grid > * { min-width: 0; }
   .eyebrow {
     font-size: 12.5px;
     font-weight: 500;
@@ -254,6 +255,8 @@ export function renderLandingHtml(env = {}, origin = "") {
   /* Interactive Live Filter Playground (Right Column) */
   .stage {
     position: relative;
+    min-width: 0;
+    width: 100%;
   }
   .stage-glow {
     position: absolute;
@@ -266,6 +269,9 @@ export function renderLandingHtml(env = {}, origin = "") {
   .playground {
     position: relative;
     z-index: 1;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
     background: #ffffff;
     border-radius: 18px;
     padding: 18px;
@@ -316,9 +322,12 @@ export function renderLandingHtml(env = {}, origin = "") {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s;
+    min-width: 0;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    transition: box-shadow 0.2s ease;
   }
-  .tg-preview.pulse { transform: scale(1.015); }
+  .tg-preview.pulse { box-shadow: inset 0 0 0 1px rgba(235, 110, 200, 0.55); }
   .tg-left { min-width: 0; flex: 1; }
   .tg-app { font-size: 10.5px; color: #9a9ab0; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
   .tg-dot { width: 6px; height: 6px; border-radius: 50%; background: #eb6ec8; display: inline-block; }

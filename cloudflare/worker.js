@@ -374,6 +374,22 @@ async function handleBroadcast(env, body) {
     if (matched.length > 0) targets.push({ chat_id: u.chat_id, lang: u.lang });
   }
 
+  // Scalable free-tier path: return matched targets to GitHub Actions (0 external Worker subrequests!)
+  if (body.return_targets_only) {
+    if (targets.length === 0) {
+      await recordBroadcast(env, postId, tasks, rewards, 0, 0);
+    }
+    return {
+      ok: true,
+      already_broadcasted: false,
+      post_id: postId,
+      total_active_users: allUsers.length,
+      matched_count: targets.length,
+      targets,
+      fresh_unknown_hashes: freshUnknownHashes,
+    };
+  }
+
   let sentCount = 0;
   let cachedFileId = null;
 
@@ -733,6 +749,33 @@ export default {
         const body = await request.json();
         const result = await handleBroadcast(env, body);
         return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      } catch (err) {
+        return Response.json({ ok: false, error: err.message }, { status: 400 });
+      }
+    }
+
+    // Callback from GitHub Actions after high-scale fan-out completes (records stats + prunes 403 blocked users)
+    if (url.pathname === "/api/broadcast-done" && request.method === "POST") {
+      const expected = (env.BROADCAST_SECRET || env.WEBHOOK_SECRET || "").trim();
+      const provided = request.headers.get("X-Broadcast-Secret") || "";
+      if (!expected || !timingSafeEqual(provided, expected)) {
+        return Response.json({ ok: false, error: "Forbidden" }, { status: 403 });
+      }
+      try {
+        const body = await request.json();
+        const blocked = Array.isArray(body.blocked_chat_ids) ? body.blocked_chat_ids : [];
+        for (const cid of blocked) {
+          await markUserInactive(env, cid);
+        }
+        await recordBroadcast(
+          env,
+          Number(body.post_id),
+          body.tasks || [],
+          body.rewards || [],
+          Number(body.matched_count || 0),
+          Number(body.sent_count || 0)
+        );
+        return Response.json({ ok: true, pruned: blocked.length }, { headers: { "Cache-Control": "no-store" } });
       } catch (err) {
         return Response.json({ ok: false, error: err.message }, { status: 400 });
       }

@@ -5,7 +5,7 @@
  * hell-artifact-scheduler -> Edit code -> Deploy.
  *
  * Required Secrets / Variables (Settings -> Variables and Secrets):
- *   - GITHUB_TOKEN        : GitHub PAT with Actions: Read & Write (for workflow_dispatch)
+ *   - GITHUB_TOKEN or GH_TOKEN : GitHub PAT with Actions: Read & Write (for workflow_dispatch)
  *   - GITHUB_REPO         : "duykhoa1125/hell-artifact-notification" (or GITHUB_OWNER + GITHUB_REPO)
  *   - GIST_TOKEN          : GitHub PAT with Gists: Read & Write
  *   - GIST_ID             : Secret Gist ID containing hell_bot_state.json
@@ -633,6 +633,8 @@ function resolveRepoPath(env) {
 }
 
 async function triggerGitHubWorkflow(env, mode = "live") {
+  const ghToken = (env.GITHUB_TOKEN || env.GH_TOKEN || "").trim();
+  if (!ghToken) throw new Error("Missing GITHUB_TOKEN / GH_TOKEN");
   const repoPath = resolveRepoPath(env);
   const workflow = (env.GITHUB_WORKFLOW || "hell.yml").trim();
   const ref = (env.GITHUB_REF || "main").trim();
@@ -641,7 +643,7 @@ async function triggerGitHubWorkflow(env, mode = "live") {
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Authorization: `Bearer ${ghToken}`,
         Accept: "application/vnd.github+json",
         "Content-Type": "application/json",
         "User-Agent": "hell-event-worker/2.1",

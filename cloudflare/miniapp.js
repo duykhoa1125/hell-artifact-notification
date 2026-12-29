@@ -8,14 +8,19 @@ import { SPRITE_H, SPRITE_VERSION, SPRITE_W } from "./sprite.js";
 
 let _CACHED_HTML = null;
 
-export function renderMiniAppHtml() {
-  if (_CACHED_HTML) return _CACHED_HTML;
+export function renderMiniAppHtml(env = {}) {
+  const donateUrl = String(env.DONATE_URL || "").trim();
+  const botUsername = String(env.BOT_USERNAME || "hell_artifact_notification_bot").trim().replace(/^@/, "");
+  const cacheKey = `${donateUrl}|${botUsername}`;
+  if (_CACHED_HTML && _CACHED_HTML.key === cacheKey) return _CACHED_HTML.html;
 
   const spriteUrl = `/sprite.webp?v=${SPRITE_VERSION}`;
   const bootCatalog = {
     tasks: TASKS.map((t) => ({ idx: t.idx, code: t.code, vi: t.vi, en: t.en })),
     rewards: REWARDS.map((r) => ({ idx: r.idx, code: r.code, vi: r.vi, en: r.en, group: r.group })),
     presets: PRESETS,
+    donateUrl,
+    botUsername,
   };
 
   const taskBgW = ((SPRITE_W / 80) * 100).toFixed(4);
@@ -36,7 +41,7 @@ export function renderMiniAppHtml() {
     spriteCssRules.push(`.sp-r-${r.idx}{background-position:${px}% ${py}%}`);
   }
 
-  _CACHED_HTML = `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="utf-8" />
@@ -593,6 +598,38 @@ export function renderMiniAppHtml() {
     border-radius: 12px;
     font-size: 12.5px;
   }
+  .community-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .community-text { min-width: 0; flex: 1; }
+  .community-title { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+  .community-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .community-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .soft-pill {
+    border: 1px solid var(--border);
+    background: var(--group);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .soft-pill:active { background: var(--violet-soft); border-color: var(--violet-ring); color: var(--violet-ring); }
+  .soft-pill.support { border-color: #eed6e8; background: #fdf5fb; color: #8b2f76; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -670,6 +707,17 @@ export function renderMiniAppHtml() {
             <div id="segActive" class="meter-seg t" style="width:0%"></div>
           </div>
         </div>
+
+        <div class="community-card">
+          <div class="community-text">
+            <div id="lblCommunityTitle" class="community-title"></div>
+            <div id="lblCommunitySub" class="community-sub"></div>
+          </div>
+          <div class="community-btns">
+            <button id="btnShare" class="soft-pill" onclick="shareBot()"></button>
+            <button id="btnSupport" class="soft-pill support hidden" onclick="openSupport()"></button>
+          </div>
+        </div>
       </div>
 
       <div id="viewPresets" class="hidden">
@@ -740,6 +788,11 @@ const UI_TEXT = {
     openFromTg: "Hãy mở giao diện này trực tiếp từ Telegram bot.",
     testingToast: "Đang gửi yêu cầu kiểm tra...",
     errPrefix: "Lỗi: ",
+    communityTitle: "Miễn phí 100% cho cộng đồng",
+    communitySub: "Chia sẻ cho Bang hội hoặc mời tác giả ly cà phê.",
+    shareBtn: "Chia sẻ",
+    supportBtn: "Ủng hộ",
+    shareText: "Bot báo Hell Event Lords Mobile miễn phí (chọn trực tiếp bằng hình Watcher, Cổ vật, Chaos Dragon, Rương quái):",
   },
   en: {
     paused: "Paused",
@@ -771,6 +824,11 @@ const UI_TEXT = {
     openFromTg: "Please open this Mini App directly from your Telegram bot.",
     testingToast: "Triggering live test...",
     errPrefix: "Error: ",
+    communityTitle: "100% free & open source",
+    communitySub: "Share with your guild or buy the maker a coffee.",
+    shareBtn: "Share",
+    supportBtn: "Support",
+    shareText: "Free Lords Mobile Hell Event alert bot with visual icon picker (Watcher, Artifact, Chaos Dragon, Monster Chests):",
   },
 };
 
@@ -897,6 +955,12 @@ function applyLanguage() {
   document.getElementById("lblStatus").textContent = t("statusHead");
   document.getElementById("lblPresets").textContent = t("presetsHead");
   document.getElementById("btnClear").textContent = t("clearBtn");
+  document.getElementById("lblCommunityTitle").textContent = t("communityTitle");
+  document.getElementById("lblCommunitySub").textContent = t("communitySub");
+  document.getElementById("btnShare").textContent = t("shareBtn");
+  const supBtn = document.getElementById("btnSupport");
+  supBtn.textContent = t("supportBtn");
+  supBtn.classList.toggle("hidden", !CATALOG.donateUrl);
 
   const loadingBox = document.getElementById("loadingBox");
   if (loadingBox) loadingBox.textContent = t("loading");
@@ -1155,6 +1219,19 @@ function runTest() {
   enqueueOptimistic(null, { type: "test_live" });
 }
 
+function shareBot() {
+  const botUrl = "https://t.me/" + CATALOG.botUsername;
+  const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(botUrl) + "&text=" + encodeURIComponent(t("shareText"));
+  if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
+  else window.open(shareUrl, "_blank", "noopener");
+}
+
+function openSupport() {
+  if (!CATALOG.donateUrl) return;
+  if (tg?.openLink) tg.openLink(CATALOG.donateUrl);
+  else window.open(CATALOG.donateUrl, "_blank", "noopener");
+}
+
 initStaticDom();
 applyLanguage();
 switchTab(CURRENT_TAB);
@@ -1177,5 +1254,6 @@ api("/api/state")
 </script>
 </body>
 </html>`;
-  return _CACHED_HTML;
+  _CACHED_HTML = { key: cacheKey, html };
+  return html;
 }

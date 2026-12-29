@@ -1,8 +1,13 @@
 # Lords Mobile Hell Event Notifier
 
-A zero-cost, serverless personal notification bot for **Lords Mobile `#Hell` Events** sourced from the public Telegram preview at [t.me/s/LMEvents](https://t.me/s/LMEvents).
+[![License: MIT](https://img.shields.io/badge/License-MIT-6d44d8.svg)](LICENSE)
 
-It combines **GitHub Actions + OpenCV** (to classify task banners and reward icons directly from event screenshots) with a **Cloudflare Worker + Telegram Mini App** (for instant visual filter configuration in **English** or **Vietnamese**, stored privately in a **Secret GitHub Gist**).
+A zero-cost, serverless, multi-user **Lords Mobile `#Hell` Event** alert bot and visual Telegram Mini App sourced from the public Telegram preview at [t.me/s/LMEvents](https://t.me/s/LMEvents).
+
+- **For players (zero coding):** Open the Telegram bot → press **Start** → tap **Filters** → pick exact game icons (Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, Monster Chests) in **English** or **Vietnamese**.
+- **For developers:** Runs 100% on free tiers (**GitHub Actions + OpenCV** for a single shared scan per event, **Cloudflare Workers + D1 SQLite** for multi-user storage & fast fan-out broadcasts, plus a built-in SEO Landing Page).
+
+> **Disclaimer & Attribution:** This is an unofficial open-source community tool and is not affiliated with or endorsed by IGG or Lords Mobile. All Hell Event data is sourced from and credited to the public channel [t.me/LMEvents](https://t.me/LMEvents).
 
 ---
 
@@ -61,10 +66,16 @@ Cloudflare Worker (Cron */15m + Webhook + Mini App)
 ├── requirements.txt                # Pinned Python dependencies
 ├── wrangler.toml                   # Cloudflare Worker config (cron + keep_vars)
 ├── cloudflare/
-│   ├── worker.js                   # Worker router, HMAC-SHA256 auth, webhook & cron trigger
-│   ├── catalog.js                  # Shared catalog, EN/VI i18n, state schema & rule parser
-│   ├── miniapp.js                  # Bilingual responsive Telegram Mini App HTML/CSS/JS
+│   ├── worker.js                   # Worker router, HMAC-SHA256 auth, webhook, /api/broadcast & cron
+│   ├── db.js                       # Multi-user Cloudflare D1 storage (with Gist single-user fallback)
+│   ├── schema.sql                  # Cloudflare D1 SQLite schema
+│   ├── catalog.js                  # Shared catalog, EN/VI i18n, state schema & rule engine
+│   ├── miniapp.js                  # Bilingual responsive Telegram Mini App (with Share & Support)
+│   ├── landing.js                  # Bilingual SEO Landing Page served at GET /
 │   └── sprite.js                   # Auto-generated 41 KB WebP sprite sheet module
+├── docs/
+│   └── index.html                  # Standalone static Landing Page for Cloudflare Pages / GitHub Pages
+├── LICENSE                         # MIT License
 ├── templates/
 │   ├── tasks/                      # 7 normalized 80x36 task banner templates
 │   └── rewards/                    # 26 normalized 53x53 reward icon templates
@@ -106,30 +117,41 @@ Keep the repository **Public** (for unlimited free GitHub Actions minutes on `ub
 | `GIST_ID` | Secret Gist ID storing `hell_bot_state.json` |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID (for auto-deploy) |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token using the *Edit Cloudflare Workers* template |
+| `WORKER_URL` *(multi-user)* | Your Worker HTTPS URL (e.g. `https://hell-artifact-scheduler.<subd>.workers.dev`) |
+| `BROADCAST_SECRET` *(multi-user)* | Same value as `WEBHOOK_SECRET` on Cloudflare Worker |
 
-### 4. Configure Cloudflare Worker Secrets
-In **Cloudflare Dashboard → Workers & Pages → `hell-artifact-scheduler` → Settings → Variables and Secrets**, add:
+### 4. Configure Cloudflare Worker & Multi-User D1 Database
+1. In **Cloudflare Dashboard → Storage & Databases → D1 SQLite → Create database**, create a free database named `hell-bot-db` and copy its **`database_id`**.
+2. Uncomment the `[[d1_databases]]` block in `wrangler.toml` and paste your `database_id` (tables auto-create on first request).
+3. In **Workers & Pages → `hell-artifact-scheduler` → Settings → Variables and Secrets**, add:
 
 | Name | Recommended Type | Value |
 | --- | --- | --- |
 | `GH_TOKEN` (or `GITHUB_TOKEN`) | Secret | GitHub PAT with *Actions: Read & Write* (to trigger `workflow_dispatch`) |
 | `GITHUB_REPO` | Variable | `<owner>/<repo>` (e.g. `duykhoa1125/hell-artifact-notification`) |
-| `GIST_TOKEN` | Secret | Same as GitHub Actions |
-| `GIST_ID` | Secret or Variable | Same as GitHub Actions |
-| `TELEGRAM_BOT_TOKEN` | Secret | Same as GitHub Actions |
-| `TELEGRAM_CHAT_ID` | Secret or Variable | Same as GitHub Actions |
+| `GIST_TOKEN` *(optional fallback)* | Secret | GitHub PAT with `gist` scope (only needed if D1 is not attached) |
+| `GIST_ID` *(optional fallback)* | Variable | Secret Gist ID |
+| `TELEGRAM_BOT_TOKEN` | Secret | Telegram Bot API token |
+| `TELEGRAM_CHAT_ID` | Variable | Admin Telegram numeric chat ID (receives unknown-icon alerts & runs live test) |
 | `WEBHOOK_SECRET` | Secret | Random 24–32 character alphanumeric string |
+| `BOT_USERNAME` *(optional)* | Variable | Public bot username without `@` (used for Share & Landing Page links) |
+| `DONATE_URL` *(optional)* | Variable | Voluntary support link (e.g. Buy Me a Coffee / Ko-fi); hidden if unset |
 
-Run the **`Deploy Cloudflare Worker`** workflow once from GitHub Actions (subsequent pushes to `cloudflare/` deploy automatically).
+Run the **`Deploy Cloudflare Worker`** workflow once from GitHub Actions (subsequent pushes to `cloudflare/` or `wrangler.toml` deploy automatically).
 
-### 5. Register the Telegram Webhook & Mini App Button (One-Time)
+### 5. Register the Telegram Webhook & Global Mini App Button
 Copy `.env.example` to `.env` (gitignored), fill in `WORKER_URL` and `WEBHOOK_SECRET`, then run:
 
 ```powershell
 .\scripts\setup-webhook.ps1
 ```
 
-You should receive `ok : True` and `menu_button : Filters (Mini App)`. Reopen your bot chat in Telegram and tap the **Filters** button at the bottom-left to launch the visual Mini App.
+This registers the webhook, command suggestions, and sets the global **Filters** Mini App menu button for all users.
+
+### 6. Landing Page & SEO
+- Your Cloudflare Worker automatically serves the bilingual EN/VI SEO Landing Page at **`GET /`** along with `/robots.txt`, `/sitemap.xml`, and `/api/stats`.
+- For a custom domain on **Cloudflare Pages** (or GitHub Pages), deploy the static `docs/` directory directly (`docs/index.html`, zero build step).
+- Recommended GitHub repository topics: `lords-mobile`, `telegram-bot`, `telegram-mini-app`, `cloudflare-workers`, `cloudflare-d1`, `opencv`, `hell-event`, `python`.
 
 ---
 

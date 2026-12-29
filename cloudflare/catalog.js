@@ -279,3 +279,20 @@ export function addRuleToState(state, parsed) {
     toast: en ? `Added rule #${nextId}` : `Đã thêm bộ lọc #${nextId}`,
   };
 }
+
+export function ruleMatches(rule, tasks, rewards) {
+  if (!rule || rule.enabled === false) return false;
+  const detected = new Set([...(tasks || []), ...(rewards || [])]);
+  for (const code of rule.exclude || []) {
+    if (detected.has(code)) return false;
+  }
+  for (const group of rule.include || []) {
+    if (group.includes("*")) continue;
+    if (!group.some((code) => detected.has(code))) return false;
+  }
+  return true;
+}
+
+export function evaluateRules(rules, tasks, rewards) {
+  return (rules || []).filter((r) => ruleMatches(r, tasks, rewards));
+}

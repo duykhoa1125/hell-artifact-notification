@@ -75,4 +75,6 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          BROADCAST_SECRET: ${{ secrets.BROADCAST_SECRET }}
         run: python bot.py notify --file latest.json

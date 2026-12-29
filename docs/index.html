@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hell Composer — Free Lords Mobile Hell Event Alert Bot (Watcher, Artifact, Chaos Dragon)</title>
+<meta name="description" content="Never miss Watcher, Chaos Dragon, Artifact, Chaos Core, or Monster Chest Hell Events in Lords Mobile. Free open-source Telegram Mini App with visual icon picker — zero game login required." />
+<meta name="keywords" content="Lords Mobile Hell Event tracker, Lords Mobile Watcher alert bot, Artifact Hell notification, Chaos Dragon alert, Telegram bot Lords Mobile, bot bao hell lords mobile, thong bao hell co vat" />
+<link rel="canonical" href="https://hell-artifact-scheduler.duykhoa1125.workers.dev/" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Hell Composer — Free Lords Mobile Hell Event Alert Bot" />
+<meta property="og:description" content="Pick Watcher, Artifact, Chaos Dragon, Brilliant Orb, or Monster Chests by real game icons inside Telegram. 100% free, no login required." />
+<meta property="og:url" content="https://hell-artifact-scheduler.duykhoa1125.workers.dev/" />
+<meta name="twitter:card" content="summary" />
+<link rel="preload" as="image" href="https://hell-artifact-scheduler.duykhoa1125.workers.dev/sprite.webp?v=006d77eff5" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Hell Composer — Lords Mobile Hell Event Alert Bot","applicationCategory":"GameApplication","operatingSystem":"Telegram (iOS, Android, Web, Desktop)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Free Telegram bot and Mini App for Lords Mobile Hell Event alerts. Filter Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, and Monster Chests with real in-game icons — no game login required.","url":"https://hell-artifact-scheduler.duykhoa1125.workers.dev/"}</script>
+<style>
+  :root {
+    --outer: #f5f5f7;
+    --surface: #ffffff;
+    --group: #fafafa;
+    --border: #ececf1;
+    --ink: #141418;
+    --ink-2: #5b5b66;
+    --muted: #8e8e9a;
+    --grad: linear-gradient(115deg, #27157f 0%, #6d44d8 52%, #eb6ec8 100%);
+    --blush: #fcecf7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--outer);
+    color: var(--ink);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 18px 14px 48px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 24px 22px;
+    box-shadow: 0 2px 16px rgba(18, 18, 28, 0.03);
+  }
+  @media (min-width: 640px) { .card { padding: 34px 36px; } }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .brand {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-size: 24px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .nav-right { display: flex; align-items: center; gap: 8px; }
+  .lang-seg {
+    display: inline-flex;
+    background: var(--group);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px;
+  }
+  .lang-seg button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .lang-seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .hero { margin-bottom: 28px; }
+  .kicker {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #5b33c4;
+    background: #f5f1ff;
+    border: 1px solid #e7dfff;
+    border-radius: 999px;
+    padding: 4px 11px;
+    margin-bottom: 12px;
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-size: clamp(36px, 6vw, 52px);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+  }
+  .lead { margin: 0 0 20px; color: var(--ink-2); max-width: 600px; font-size: 15.5px; }
+  .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    background: var(--grad);
+    color: #ffffff;
+    font-weight: 500;
+    font-size: 14px;
+    padding: 11px 20px;
+    border-radius: 12px;
+  }
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 14px;
+    padding: 10px 16px;
+    border-radius: 12px;
+  }
+  .meter {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--blush);
+    overflow: hidden;
+    margin: 24px 0;
+  }
+  .meter > div { width: 68%; height: 100%; background: var(--grad); border-radius: 999px; }
+  .section {
+    background: var(--group);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .section h2 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-2);
+    letter-spacing: 0.01em;
+  }
+  .sp-t { background-image: url("https://hell-artifact-scheduler.duykhoa1125.workers.dev/sprite.webp?v=006d77eff5"); background-repeat: no-repeat; background-size: 715.0000% 558.3333%; }
+  .sp-r { background-image: url("https://hell-artifact-scheduler.duykhoa1125.workers.dev/sprite.webp?v=006d77eff5"); background-repeat: no-repeat; background-size: 1079.2453% 379.2453%; }
+  .sp-t-0{background-position:0.0000% 0%}
+  .sp-t-1{background-position:16.6667% 0%}
+  .sp-t-2{background-position:33.3333% 0%}
+  .sp-t-3{background-position:50.0000% 0%}
+  .sp-t-4{background-position:66.6667% 0%}
+  .sp-t-5{background-position:83.3333% 0%}
+  .sp-t-6{background-position:100.0000% 0%}
+  .sp-r-0{background-position:0.0000% 25.6757%}
+  .sp-r-1{background-position:10.5973% 25.6757%}
+  .sp-r-2{background-position:21.1946% 25.6757%}
+  .sp-r-3{background-position:31.7919% 25.6757%}
+  .sp-r-4{background-position:42.3892% 25.6757%}
+  .sp-r-5{background-position:52.9865% 25.6757%}
+  .sp-r-6{background-position:63.5838% 25.6757%}
+  .sp-r-7{background-position:74.1811% 25.6757%}
+  .sp-r-8{background-position:84.7784% 25.6757%}
+  .sp-r-9{background-position:95.3757% 25.6757%}
+  .sp-r-10{background-position:0.0000% 62.8378%}
+  .sp-r-11{background-position:10.5973% 62.8378%}
+  .sp-r-12{background-position:21.1946% 62.8378%}
+  .sp-r-13{background-position:31.7919% 62.8378%}
+  .sp-r-14{background-position:42.3892% 62.8378%}
+  .sp-r-15{background-position:52.9865% 62.8378%}
+  .sp-r-16{background-position:63.5838% 62.8378%}
+  .sp-r-17{background-position:74.1811% 62.8378%}
+  .sp-r-18{background-position:84.7784% 62.8378%}
+  .sp-r-19{background-position:95.3757% 62.8378%}
+  .sp-r-20{background-position:0.0000% 100.0000%}
+  .sp-r-21{background-position:10.5973% 100.0000%}
+  .sp-r-22{background-position:21.1946% 100.0000%}
+  .sp-r-23{background-position:31.7919% 100.0000%}
+  .sp-r-24{background-position:42.3892% 100.0000%}
+  .sp-r-25{background-position:52.9865% 100.0000%}
+  .demo-tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+  .demo-task {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .demo-task .art { width: 100%; aspect-ratio: 80 / 36; border-radius: 6px; }
+  .demo-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+  .demo-icon {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 7px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    text-align: center;
+  }
+  .demo-icon .art { width: 46px; height: 46px; border-radius: 7px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px;
+  }
+  .step-num { font-family: "Instrument Serif", Georgia, serif; font-size: 24px; color: #6d44d8; line-height: 1; margin-bottom: 4px; }
+  .step-t { font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
+  .step-d { font-size: 12.5px; color: var(--ink-2); }
+  footer {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  footer a { color: var(--ink-2); text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <main class="card">
+      <header class="nav">
+        <a class="brand" href="/">Hell composer</a>
+        <div class="nav-right">
+          <div class="lang-seg">
+            <button id="bEn" class="on" onclick="setL('en')">EN</button>
+            <button id="bVi" onclick="setL('vi')">VI</button>
+          </div>
+          <a class="btn-ghost" style="padding:5px 12px;font-size:12.5px" href="https://github.com/duykhoa1125/hell-artifact-notification" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </header>
+
+      <section class="hero">
+        <span class="kicker" data-en="100% Free · No Game Login · Open Source" data-vi="Miễn phí 100% · Không cần đăng nhập game · Mã nguồn mở">100% Free · No Game Login · Open Source</span>
+        <h1 data-en="Never miss a Lords Mobile Hell Event again." data-vi="Không bao giờ bỏ lỡ Hell Event Lords Mobile.">Never miss a Lords Mobile Hell Event again.</h1>
+        <p class="lead" data-en="Pick exact tasks, hero medals, talent orbs, artifacts, or monster chests visually inside Telegram — and get instant full-image alerts the moment a matching #Hell goes live." data-vi="Chọn trực tiếp nhiệm vụ, huy hiệu Watcher, Chaos Dragon, Cổ vật hay Rương quái bằng hình thật ngay trong Telegram — nhận ngay nguyên tấm ảnh sự kiện khi #Hell khớp bộ lọc của bạn.">Pick exact tasks, hero medals, talent orbs, artifacts, or monster chests visually inside Telegram — and get instant full-image alerts the moment a matching #Hell goes live.</p>
+        <div class="cta-row">
+          <a class="btn-primary" href="https://t.me/hell_artifact_notification_bot" target="_blank" rel="noopener" data-en="Open in Telegram (Free)" data-vi="Mở trên Telegram (Miễn phí)">Open in Telegram (Free)</a>
+          <a class="btn-ghost" href="https://github.com/duykhoa1125/hell-artifact-notification" target="_blank" rel="noopener" data-en="View Source on GitHub" data-vi="Xem mã nguồn GitHub">View Source on GitHub</a>
+          
+        </div>
+      </section>
+
+      <div class="meter"><div></div></div>
+
+      <section class="section">
+        <h2 data-en="How it works — 10 seconds setup" data-vi="Cách dùng — cài xong trong 10 giây">How it works — 10 seconds setup</h2>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">01</div>
+            <div class="step-t" data-en="Start on Telegram" data-vi="Mở bot trên Telegram">Start on Telegram</div>
+            <div class="step-d" data-en="Tap Open in Telegram and press Start. No account registration or game credentials." data-vi="Bấm Mở trên Telegram rồi nhấn Start. Không cần tài khoản hay mật khẩu game.">Tap Open in Telegram and press Start. No account registration or game credentials.</div>
+          </div>
+          <div class="step">
+            <div class="step-num">02</div>
+            <div class="step-t" data-en="Pick icons visually" data-vi="Chạm hình để tạo lọc">Pick icons visually</div>
+            <div class="step-d" data-en="Tap the Filters button to combine Tasks, Rewards, and Exclusions (e.g. Watcher without Labyrinth)." data-vi="Bấm nút Bộ lọc để chọn kết hợp Nhiệm vụ, Phần thưởng và Loại trừ (vd Watcher trừ Mê cung).">Tap the Filters button to combine Tasks, Rewards, and Exclusions (e.g. Watcher without Labyrinth).</div>
+          </div>
+          <div class="step">
+            <div class="step-num">03</div>
+            <div class="step-t" data-en="Get clean alerts" data-vi="Nhận ảnh báo siêu gọn">Get clean alerts</div>
+            <div class="step-d" data-en="Receive the full event card image + one-tap jump link whenever your custom rules match." data-vi="Nhận nguyên tấm ảnh sự kiện rõ nét kèm nút mở nhanh mỗi khi có Hell khớp bộ lọc.">Receive the full event card image + one-tap jump link whenever your custom rules match.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 data-en="Supported Task Banners (7 — including 2- & 3-task combos)" data-vi="Hỗ trợ đủ 7 loại nhiệm vụ (kể cả sự kiện gộp 2–3 nhiệm vụ)">Supported Task Banners (7 — including 2- & 3-task combos)</h2>
+        <div class="demo-tasks"><div class="demo-task"><div class="art sp-t sp-t-0"></div><span data-en="Research" data-vi="Nghiên cứu">Research</span></div><div class="demo-task"><div class="art sp-t sp-t-1"></div><span data-en="Merging Pacts" data-vi="Ghép Khế Ước">Merging Pacts</span></div><div class="demo-task"><div class="art sp-t sp-t-2"></div><span data-en="Training" data-vi="Luyện lính">Training</span></div><div class="demo-task"><div class="art sp-t sp-t-3"></div><span data-en="Labyrinth" data-vi="Mê cung">Labyrinth</span></div><div class="demo-task"><div class="art sp-t sp-t-4"></div><span data-en="Tycoon" data-vi="Tycoon">Tycoon</span></div><div class="demo-task"><div class="art sp-t sp-t-5"></div><span data-en="Artifact" data-vi="Cổ vật">Artifact</span></div><div class="demo-task"><div class="art sp-t sp-t-6"></div><span data-en="Monster Hunt" data-vi="Săn quái">Monster Hunt</span></div></div>
+      </section>
+
+      <section class="section">
+        <h2 data-en="Priority Rewards (13) + All 13 Monster Chests" data-vi="13 Phần thưởng ưu tiên + đủ 13 loại Rương quái">Priority Rewards (13) + All 13 Monster Chests</h2>
+        <div class="demo-icons"><div class="demo-icon"><div class="art sp-r sp-r-0"></div><span data-en="Watcher" data-vi="Watcher">Watcher</span></div><div class="demo-icon"><div class="art sp-r sp-r-1"></div><span data-en="Chaos Dragon" data-vi="Chaos Dragon">Chaos Dragon</span></div><div class="demo-icon"><div class="art sp-r sp-r-2"></div><span data-en="Brilliant Orb" data-vi="Ngọc Rực Rỡ">Brilliant Orb</span></div><div class="demo-icon"><div class="art sp-r sp-r-3"></div><span data-en="Chaos Core" data-vi="Lõi Hỗn Mang">Chaos Core</span></div><div class="demo-icon"><div class="art sp-r sp-r-4"></div><span data-en="Bright Orb" data-vi="Ngọc Sáng">Bright Orb</span></div><div class="demo-icon"><div class="art sp-r sp-r-5"></div><span data-en="Talent Orb" data-vi="Ngọc thường">Talent Orb</span></div><div class="demo-icon"><div class="art sp-r sp-r-6"></div><span data-en="Artifact Coin" data-vi="Xu Cổ Vật">Artifact Coin</span></div><div class="demo-icon"><div class="art sp-r sp-r-7"></div><span data-en="Artifact Book" data-vi="Sách Cổ Vật">Artifact Book</span></div><div class="demo-icon"><div class="art sp-r sp-r-8"></div><span data-en="Artifact Brush" data-vi="Chổi Cổ Vật">Artifact Brush</span></div><div class="demo-icon"><div class="art sp-r sp-r-9"></div><span data-en="Lucky Token" data-vi="Xu May Mắn">Lucky Token</span></div><div class="demo-icon"><div class="art sp-r sp-r-10"></div><span data-en="Holy Star" data-vi="Sao Thánh">Holy Star</span></div><div class="demo-icon"><div class="art sp-r sp-r-11"></div><span data-en="EXP Elixir" data-vi="Bình EXP">EXP Elixir</span></div><div class="demo-icon"><div class="art sp-r sp-r-12"></div><span data-en="Jewel Chest" data-vi="Rương Ngọc">Jewel Chest</span></div></div>
+      </section>
+
+      <footer>
+        <span data-en="Unofficial fan-made tool. Not affiliated with IGG / Lords Mobile. Event feed credited to t.me/LMEvents." data-vi="Công cụ cộng đồng không chính thức, không liên kết với IGG / Lords Mobile. Nguồn dữ liệu sự kiện: t.me/LMEvents.">Unofficial fan-made tool. Not affiliated with IGG / Lords Mobile. Event feed credited to t.me/LMEvents.</span>
+        <span>MIT Open Source · <a href="https://t.me/LMEvents" target="_blank" rel="noopener">t.me/LMEvents</a></span>
+      </footer>
+    </main>
+  </div>
+<script>
+function setL(lang) {
+  document.documentElement.lang = lang;
+  document.getElementById("bEn").classList.toggle("on", lang === "en");
+  document.getElementById("bVi").classList.toggle("on", lang === "vi");
+  document.querySelectorAll("[data-en]").forEach((el) => {
+    el.textContent = el.getAttribute("data-" + lang) || el.textContent;
+  });
+}
+if ((navigator.language || "").toLowerCase().startsWith("vi")) setL("vi");
+</script>
+</body>
+</html>

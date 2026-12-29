@@ -1,11 +1,17 @@
 /**
  * Cloudflare Worker entrypoint:
- *   - scheduled() : triggers GitHub Actions workflow_dispatch (mode=live)
- *   - /sprite.webp: immutable edge-cached WebP sprite for all 33 game icons
- *   - /app        : responsive bilingual (VI/EN) Telegram Mini App
- *   - /api/*      : HMAC-SHA256 authenticated Mini App API backed by Private GitHub Gist
- *   - /webhook    : instant Telegram Bot webhook (slash commands + inline buttons)
- *   - /setup      : secret-protected one-time Telegram webhook & menu registration
+ *   - GET  /               : Bilingual (EN/VI) SEO Landing Page
+ *   - GET  /robots.txt     : Search engine crawler rules
+ *   - GET  /sitemap.xml    : XML sitemap
+ *   - GET  /sprite.webp    : Immutable edge-cached WebP sprite (all 33 game icons)
+ *   - GET  /app            : Responsive bilingual (VI/EN) Telegram Mini App
+ *   - GET  /api/stats      : Public aggregate counts (active users / rules / broadcasts)
+ *   - GET  /api/state      : HMAC-SHA256 authenticated user state (D1 multi-user or Gist fallback)
+ *   - POST /api/action     : HMAC-SHA256 authenticated user rule/lang mutation
+ *   - POST /api/broadcast  : Single-scan -> multi-user fan-out called by GitHub Actions
+ *   - POST /webhook        : Instant Telegram Bot webhook (multi-user slash commands & callbacks)
+ *   - POST /setup          : Secret-protected one-time Telegram webhook & global Mini App menu setup
+ *   - scheduled()          : Triggers GitHub Actions workflow_dispatch (mode=live)
  */
 
 import {
@@ -14,17 +20,30 @@ import {
   defaultState,
   describeRuleHuman,
   escHtml,
-  GIST_FILENAME,
+  evaluateRules,
   normalizeLang,
-  normalizeState,
   parseRuleExpr,
   PRESETS,
 } from "./catalog.js";
+import {
+  getPublicStats,
+  hasBroadcastedPost,
+  isMultiUserEnabled,
+  listAllActiveUserRules,
+  loadSeenUnknownHashes,
+  loadUserState,
+  markUserInactive,
+  recordBroadcast,
+  saveUnknownHashes,
+  saveUserState,
+} from "./db.js";
+import { renderLandingHtml } from "./landing.js";
 import { renderMiniAppHtml } from "./miniapp.js";
 import { SPRITE_WEBP_B64 } from "./sprite.js";
 
 const WEBAPP_MAX_AGE_SECONDS = 86400; // 24 hours
-const USER_AGENT = "hell-event-worker/4.0";
+const USER_AGENT = "hell-event-worker/5.0";
+const BROADCAST_PACING_MS = 38; // ~26 msg/sec, safely below Telegram's 30 msg/sec limit
 
 let _SPRITE_BYTES = null;
 function getSpriteBytes() {
@@ -64,6 +83,10 @@ function toHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function isAdmin(env, chatId) {
+  return Boolean(env.TELEGRAM_CHAT_ID) && String(chatId) === String(env.TELEGRAM_CHAT_ID);
+}
+
 async function verifyWebAppInitData(initData, env) {
   if (!initData || typeof initData !== "string") return { ok: false, reason: "Missing Telegram auth data" };
   const params = new URLSearchParams(initData);
@@ -95,14 +118,22 @@ async function verifyWebAppInitData(initData, env) {
   } catch {
     return { ok: false, reason: "Malformed user payload" };
   }
-  if (String(user.id || "") !== String(env.TELEGRAM_CHAT_ID)) {
+  if (!user.id) return { ok: false, reason: "Missing user ID" };
+
+  // In single-user fallback mode (no D1 attached), restrict strictly to owner TELEGRAM_CHAT_ID
+  if (!isMultiUserEnabled(env) && !isAdmin(env, user.id)) {
     return { ok: false, reason: "Unauthorized user" };
   }
   return { ok: true, user };
 }
 
+function detectInitialLang(tgUser) {
+  const code = String(tgUser?.language_code || "").toLowerCase();
+  return code.startsWith("vi") ? "vi" : "en";
+}
+
 // ---------------------------------------------------------------------------
-// External API Clients (GitHub Gist, GitHub Actions, Telegram Bot API)
+// External API Clients (GitHub Actions & Telegram Bot API)
 // ---------------------------------------------------------------------------
 
 function resolveRepoPath(env) {
@@ -111,43 +142,6 @@ function resolveRepoPath(env) {
   if (repo.includes("/")) return repo;
   if (owner && repo) return `${owner}/${repo}`;
   throw new Error("Missing GITHUB_REPO (expected 'owner/repo')");
-}
-
-function githubHeaders(token, hasJsonBody = false) {
-  const h = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "User-Agent": USER_AGENT,
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  if (hasJsonBody) h["Content-Type"] = "application/json";
-  return h;
-}
-
-async function gistLoad(env) {
-  const resp = await fetch(`https://api.github.com/gists/${env.GIST_ID}`, {
-    headers: githubHeaders(env.GIST_TOKEN),
-  });
-  if (!resp.ok) throw new Error(`Gist read failed: HTTP ${resp.status}`);
-  const data = await resp.json();
-  const content = data?.files?.[GIST_FILENAME]?.content;
-  if (!content || !content.trim()) return defaultState();
-  try {
-    return normalizeState(JSON.parse(content));
-  } catch {
-    return defaultState();
-  }
-}
-
-async function gistSave(env, state) {
-  const resp = await fetch(`https://api.github.com/gists/${env.GIST_ID}`, {
-    method: "PATCH",
-    headers: githubHeaders(env.GIST_TOKEN, true),
-    body: JSON.stringify({
-      files: { [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) + "\n" } },
-    }),
-  });
-  if (!resp.ok) throw new Error(`Gist write failed: HTTP ${resp.status}`);
 }
 
 async function triggerGitHubWorkflow(env, mode = "live") {
@@ -160,20 +154,27 @@ async function triggerGitHubWorkflow(env, mode = "live") {
     `https://api.github.com/repos/${repoPath}/actions/workflows/${workflow}/dispatches`,
     {
       method: "POST",
-      headers: githubHeaders(ghToken, true),
+      headers: {
+        Authorization: `Bearer ${ghToken}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
       body: JSON.stringify({ ref, inputs: { mode } }),
     }
   );
   if (!resp.ok) throw new Error(`GitHub workflow dispatch failed (HTTP ${resp.status})`);
 }
 
-async function tgCall(env, method, body) {
+async function tgCall(env, method, body, allowHttpError = false) {
   const resp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await resp.json().catch(() => ({}));
+  if (allowHttpError) return { status: resp.status, data };
   if (!resp.ok || !data.ok) {
     if (data?.description && data.description.includes("message is not modified")) return data;
     throw new Error(`Telegram ${method} failed (HTTP ${resp.status})`);
@@ -181,9 +182,9 @@ async function tgCall(env, method, body) {
   return data;
 }
 
-async function tgSendView(env, view) {
+async function tgSendView(env, chatId, view) {
   return tgCall(env, "sendMessage", {
-    chat_id: env.TELEGRAM_CHAT_ID,
+    chat_id: chatId,
     text: view.text,
     parse_mode: "HTML",
     disable_web_page_preview: true,
@@ -191,9 +192,9 @@ async function tgSendView(env, view) {
   });
 }
 
-async function tgEditView(env, messageId, view) {
+async function tgEditView(env, chatId, messageId, view) {
   return tgCall(env, "editMessageText", {
-    chat_id: env.TELEGRAM_CHAT_ID,
+    chat_id: chatId,
     message_id: messageId,
     text: view.text,
     parse_mode: "HTML",
@@ -227,7 +228,7 @@ function renderHomeView(state, origin) {
     en ? `Active rules: <b>${enabledCnt}/${state.rules.length}</b>` : `Bộ lọc đang bật: <b>${enabledCnt}/${state.rules.length}</b>`,
     en ? `Latest #Hell: <code>${lastPost}</code>` : `Bài #Hell gần nhất: <code>${lastPost}</code>`,
     "",
-    en ? "<b>Current filters:</b>" : "<b>Danh sách bộ lọc hiện tại:</b>",
+    en ? "<b>Your filters:</b>" : "<b>Danh sách bộ lọc của bạn:</b>",
   ];
 
   if (!state.rules.length) {
@@ -307,11 +308,150 @@ function renderHelpView(state, origin) {
 }
 
 // ---------------------------------------------------------------------------
-// Command, Callback & Mini App Action Handlers
+// Multi-User Broadcast Engine (Single OpenCV Scan -> Fast Fan-Out via file_id)
 // ---------------------------------------------------------------------------
 
-async function handleTextCommand(env, text, origin) {
-  const trimmed = (text || "").trim();
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function hammingHex(a, b) {
+  try {
+    let x = BigInt("0x" + a) ^ BigInt("0x" + b);
+    let cnt = 0;
+    while (x > 0n) {
+      cnt += Number(x & 1n);
+      x >>= 1n;
+    }
+    return cnt;
+  } catch {
+    return 64;
+  }
+}
+
+async function handleBroadcast(env, body) {
+  const post = body?.post;
+  const tasks = Array.isArray(body?.tasks) ? body.tasks : [];
+  const rewards = Array.isArray(body?.rewards) ? body.rewards : [];
+  const incomingUnknowns = Array.isArray(body?.unknown_hashes) ? body.unknown_hashes : [];
+
+  if (!post || !post.id || !post.photo) {
+    throw new Error("Missing post payload");
+  }
+  const postId = Number(post.id);
+
+  // Deduplicate unknown hashes against D1 / Gist so admin is alerted only once per new icon
+  const freshUnknownHashes = [];
+  if (incomingUnknowns.length) {
+    const seen = await loadSeenUnknownHashes(env);
+    for (const h of incomingUnknowns) {
+      if (typeof h !== "string" || !/^[0-9a-f]{16}$/i.test(h)) continue;
+      const isKnown = seen.some((old) => hammingHex(h, old) <= 6);
+      if (!isKnown) {
+        freshUnknownHashes.push(h.toLowerCase());
+        seen.push(h.toLowerCase());
+      }
+    }
+    if (freshUnknownHashes.length) {
+      await saveUnknownHashes(env, freshUnknownHashes, postId);
+    }
+  }
+
+  if (await hasBroadcastedPost(env, postId)) {
+    return {
+      ok: true,
+      already_broadcasted: true,
+      matched_count: 0,
+      sent_count: 0,
+      fresh_unknown_hashes: freshUnknownHashes,
+    };
+  }
+
+  const allUsers = await listAllActiveUserRules(env);
+  const targets = [];
+  for (const u of allUsers) {
+    const matched = evaluateRules(u.rules, tasks, rewards);
+    if (matched.length > 0) targets.push({ chat_id: u.chat_id, lang: u.lang });
+  }
+
+  let sentCount = 0;
+  let cachedFileId = null;
+
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i];
+    const btnText = target.lang === "en" ? "🎮 VIEW HELL" : "🎮 XEM HELL NGAY";
+    const payload = {
+      chat_id: target.chat_id,
+      photo: cachedFileId || post.photo,
+      caption: "🔥 <b>HELL</b>",
+      parse_mode: "HTML",
+      disable_notification: false,
+      reply_markup: { inline_keyboard: [[{ text: btnText, url: post.link }]] },
+    };
+
+    const { status, data } = await tgCall(env, "sendPhoto", payload, true);
+    if (status === 200 && data?.ok) {
+      sentCount++;
+      if (!cachedFileId && Array.isArray(data.result?.photo) && data.result.photo.length) {
+        cachedFileId = data.result.photo[data.result.photo.length - 1].file_id;
+      }
+    } else if (status === 403) {
+      await markUserInactive(env, target.chat_id);
+    } else if (status === 429) {
+      const retryAfter = Number(data?.parameters?.retry_after || 2);
+      await sleep(Math.min(retryAfter, 5) * 1000);
+      const retry = await tgCall(env, "sendPhoto", payload, true);
+      if (retry.status === 200 && retry.data?.ok) sentCount++;
+    }
+
+    if (i < targets.length - 1) await sleep(BROADCAST_PACING_MS);
+  }
+
+  await recordBroadcast(env, postId, tasks, rewards, targets.length, sentCount);
+  return {
+    ok: true,
+    already_broadcasted: false,
+    post_id: postId,
+    total_active_users: allUsers.length,
+    matched_count: targets.length,
+    sent_count: sentCount,
+    fresh_unknown_hashes: freshUnknownHashes,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Command, Callback & Mini App Action Handlers (Multi-User Aware)
+// ---------------------------------------------------------------------------
+
+async function runUserTest(env, chatId, state) {
+  const en = state.lang === "en";
+  // Admin triggers live OpenCV GitHub Actions test; regular multi-user checks latest D1 broadcast immediately (DoS-safe)
+  if (!isMultiUserEnabled(env) || isAdmin(env, chatId)) {
+    await triggerGitHubWorkflow(env, "test-live");
+    return en ? "Live test triggered (~25s)" : "Đang kiểm tra #Hell gần nhất (~25s)...";
+  }
+  const latest = await env.DB
+    .prepare("SELECT post_id, tasks_json, rewards_json FROM broadcasts ORDER BY post_id DESC LIMIT 1")
+    .first();
+  if (!latest) {
+    return en ? "No #Hell event recorded yet — wait for next 15m check." : "Chưa có bài #Hell nào được ghi nhận — đợi lượt quét kế tiếp.";
+  }
+  const tasks = JSON.parse(latest.tasks_json || "[]");
+  const rewards = JSON.parse(latest.rewards_json || "[]");
+  const matched = evaluateRules(state.rules, tasks, rewards);
+  if (matched.length) {
+    return en
+      ? `Latest #Hell (#${latest.post_id}) MATCHES rule #${matched[0].id}`
+      : `Bài #Hell gần nhất (#${latest.post_id}) KHỚP bộ lọc #${matched[0].id}`;
+  }
+  return en
+    ? `Latest #Hell (#${latest.post_id}) did not match your active filters`
+    : `Bài #Hell gần nhất (#${latest.post_id}) không khớp bộ lọc đang bật`;
+}
+
+async function handleTextCommand(env, msg, origin) {
+  const chatId = String(msg.chat.id);
+  const trimmed = (msg.text || "").trim();
   if (!trimmed.startsWith("/")) return;
 
   const firstSpace = trimmed.search(/\s/);
@@ -319,25 +459,22 @@ async function handleTextCommand(env, text, origin) {
   const cmd = rawCmd.split("@")[0].toLowerCase();
   const arg = firstSpace === -1 ? "" : trimmed.slice(firstSpace + 1).trim();
 
-  const state = await gistLoad(env);
+  const state = await loadUserState(env, chatId, detectInitialLang(msg.from), msg.from?.username || "");
   const en = state.lang === "en";
 
   if (cmd === "/menu" || cmd === "/start" || cmd === "/filters" || cmd === "/list" || cmd === "/status" || cmd === "/catalog") {
-    await tgSendView(env, renderHomeView(state, origin));
+    await tgSendView(env, chatId, renderHomeView(state, origin));
     return;
   }
 
   if (cmd === "/help") {
-    await tgSendView(env, renderHelpView(state, origin));
+    await tgSendView(env, chatId, renderHelpView(state, origin));
     return;
   }
 
   if (cmd === "/test") {
-    await tgCall(env, "sendMessage", {
-      chat_id: env.TELEGRAM_CHAT_ID,
-      text: en ? "Testing the latest #Hell post (~20–30s)..." : "Đang kiểm tra bài #Hell gần nhất (~20–30 giây)...",
-    });
-    await triggerGitHubWorkflow(env, "test-live");
+    const reply = await runUserTest(env, chatId, state);
+    await tgCall(env, "sendMessage", { chat_id: chatId, text: reply });
     return;
   }
 
@@ -360,7 +497,7 @@ async function handleTextCommand(env, text, origin) {
       mutated = Boolean(res.mutated);
       notice = res.toast;
     } catch (err) {
-      await tgCall(env, "sendMessage", { chat_id: env.TELEGRAM_CHAT_ID, text: err.message });
+      await tgCall(env, "sendMessage", { chat_id: chatId, text: err.message });
       return;
     }
   } else if (cmd === "/del" || cmd === "/remove") {
@@ -399,14 +536,15 @@ async function handleTextCommand(env, text, origin) {
     notice = en ? "Reset to default filter (Artifact)." : "Đã khôi phục mặc định (Cổ vật).";
   }
 
-  if (mutated) await gistSave(env, state);
+  if (mutated) await saveUserState(env, chatId, state);
   const view = renderHomeView(state, origin);
   if (notice) view.text = `<i>${escHtml(notice)}</i>\n\n${view.text}`;
-  await tgSendView(env, view);
+  await tgSendView(env, chatId, view);
 }
 
 async function handleCallback(env, cb, origin) {
   const cbId = cb.id;
+  const chatId = String(cb.message?.chat?.id ?? cb.from?.id);
   const msgId = cb.message?.message_id;
   const data = cb.data || "";
 
@@ -415,41 +553,43 @@ async function handleCallback(env, cb, origin) {
     return;
   }
 
+  const state = await loadUserState(env, chatId, detectInitialLang(cb.from), cb.from?.username || "");
+
   if (data === "m:test") {
-    await tgAnswerCallback(env, cbId, "Testing latest #Hell (~25s)...");
-    await triggerGitHubWorkflow(env, "test-live");
+    const reply = await runUserTest(env, chatId, state);
+    await tgAnswerCallback(env, cbId, reply);
     return;
   }
-
-  const state = await gistLoad(env);
   if (data === "m:home") {
     await tgAnswerCallback(env, cbId, state.lang === "en" ? "Refreshed" : "Đã làm mới");
-    await tgEditView(env, msgId, renderHomeView(state, origin));
+    await tgEditView(env, chatId, msgId, renderHomeView(state, origin));
     return;
   }
   if (data === "m:help") {
     await tgAnswerCallback(env, cbId);
-    await tgEditView(env, msgId, renderHelpView(state, origin));
+    await tgEditView(env, chatId, msgId, renderHelpView(state, origin));
     return;
   }
   if (data === "m:lang") {
     state.lang = state.lang === "en" ? "vi" : "en";
-    await gistSave(env, state);
+    await saveUserState(env, chatId, state);
     await tgAnswerCallback(env, cbId, state.lang === "en" ? "Switched to English" : "Đã chuyển sang Tiếng Việt");
-    await tgEditView(env, msgId, renderHomeView(state, origin));
+    await tgEditView(env, chatId, msgId, renderHomeView(state, origin));
     return;
   }
   await tgAnswerCallback(env, cbId);
 }
 
-async function handleApiAction(env, body) {
+async function handleApiAction(env, tgUser, body) {
+  const chatId = String(tgUser.id);
+  const state = await loadUserState(env, chatId, detectInitialLang(tgUser), tgUser.username || "");
   const type = body?.type;
+
   if (type === "test_live") {
-    await triggerGitHubWorkflow(env, "test-live");
-    return { ok: true, message: "Test triggered (~25s)" };
+    const message = await runUserTest(env, chatId, state);
+    return { ok: true, message };
   }
 
-  const state = await gistLoad(env);
   const en = state.lang === "en";
   let mutated = false;
   let message = "";
@@ -495,7 +635,7 @@ async function handleApiAction(env, body) {
     throw new Error(en ? "Unsupported action" : "Thao tác không hợp lệ");
   }
 
-  if (mutated) await gistSave(env, state);
+  if (mutated) await saveUserState(env, chatId, state);
   return { ok: true, state, message };
 }
 
@@ -512,6 +652,32 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    // Public SEO Landing Page & Crawler Assets
+    if (url.pathname === "/" && request.method === "GET") {
+      return new Response(renderLandingHtml(env, url.origin), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+        },
+      });
+    }
+
+    if (url.pathname === "/robots.txt" && request.method === "GET") {
+      return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /webhook\nDisallow: /setup\nSitemap: ${url.origin}/sitemap.xml\n`, {
+        status: 200,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+      });
+    }
+
+    if (url.pathname === "/sitemap.xml" && request.method === "GET") {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${url.origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n`;
+      return new Response(xml, {
+        status: 200,
+        headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+      });
+    }
+
     if (url.pathname === "/sprite.webp" && request.method === "GET") {
       return new Response(getSpriteBytes(), {
         status: 200,
@@ -523,7 +689,7 @@ export default {
     }
 
     if (url.pathname === "/app" && request.method === "GET") {
-      return new Response(renderMiniAppHtml(), {
+      return new Response(renderMiniAppHtml(env), {
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
@@ -532,10 +698,15 @@ export default {
       });
     }
 
+    if (url.pathname === "/api/stats" && request.method === "GET") {
+      const stats = await getPublicStats(env);
+      return Response.json({ ok: true, ...stats }, { headers: { "Cache-Control": "public, max-age=60" } });
+    }
+
     if (url.pathname === "/api/state" && request.method === "GET") {
       const auth = await verifyWebAppInitData(request.headers.get("X-Telegram-Init-Data"), env);
       if (!auth.ok) return Response.json({ ok: false, error: auth.reason }, { status: 403 });
-      const state = await gistLoad(env);
+      const state = await loadUserState(env, auth.user.id, detectInitialLang(auth.user), auth.user.username || "");
       return Response.json({ ok: true, state }, { headers: { "Cache-Control": "no-store" } });
     }
 
@@ -544,13 +715,30 @@ export default {
       if (!auth.ok) return Response.json({ ok: false, error: auth.reason }, { status: 403 });
       try {
         const body = await request.json();
-        const result = await handleApiAction(env, body);
+        const result = await handleApiAction(env, auth.user, body);
         return Response.json(result, { headers: { "Cache-Control": "no-store" } });
       } catch (err) {
         return Response.json({ ok: false, error: err.message }, { status: 400 });
       }
     }
 
+    // Internal Single-Scan -> Multi-User Fan-Out Broadcast Endpoint (called by GitHub Actions)
+    if (url.pathname === "/api/broadcast" && request.method === "POST") {
+      const expected = (env.BROADCAST_SECRET || env.WEBHOOK_SECRET || "").trim();
+      const provided = request.headers.get("X-Broadcast-Secret") || "";
+      if (!expected || !timingSafeEqual(provided, expected)) {
+        return Response.json({ ok: false, error: "Forbidden" }, { status: 403 });
+      }
+      try {
+        const body = await request.json();
+        const result = await handleBroadcast(env, body);
+        return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      } catch (err) {
+        return Response.json({ ok: false, error: err.message }, { status: 400 });
+      }
+    }
+
+    // One-time setup: Webhook + Commands + Global Mini App Menu Button (visible to ALL users!)
     if (url.pathname === "/setup" && request.method === "POST") {
       const provided = request.headers.get("X-Setup-Secret") || "";
       if (!env.WEBHOOK_SECRET || !timingSafeEqual(provided, env.WEBHOOK_SECRET)) {
@@ -565,8 +753,8 @@ export default {
         drop_pending_updates: false,
       });
       await tgCall(env, "setMyCommands", { commands: BOT_COMMANDS });
+      // Set default menu button globally so every new user immediately sees the Mini App button
       await tgCall(env, "setChatMenuButton", {
-        chat_id: Number(env.TELEGRAM_CHAT_ID),
         menu_button: {
           type: "web_app",
           text: "Filters",
@@ -575,13 +763,16 @@ export default {
       });
       return Response.json({
         ok: true,
+        mode: isMultiUserEnabled(env) ? "multi-user-d1" : "single-user-gist",
+        landing_page: `${url.origin}/`,
         webhook: webhookUrl,
         mini_app: appUrl,
         commands: BOT_COMMANDS.length,
-        menu_button: "Filters (Mini App)",
+        menu_button: "Filters (Global Mini App)",
       });
     }
 
+    // Telegram Webhook
     if (url.pathname === "/webhook" && request.method === "POST") {
       const secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
       if (!env.WEBHOOK_SECRET || !timingSafeEqual(secret, env.WEBHOOK_SECRET)) {
@@ -594,10 +785,14 @@ export default {
         return new Response("Bad Request", { status: 400 });
       }
 
+      const multiUser = isMultiUserEnabled(env);
+
       const cb = update?.callback_query;
       if (cb) {
         const chatId = cb.message?.chat?.id ?? cb.from?.id;
-        if (String(chatId) === String(env.TELEGRAM_CHAT_ID)) {
+        const chatType = cb.message?.chat?.type || "private";
+        const allowed = multiUser ? chatType === "private" : isAdmin(env, chatId);
+        if (allowed && chatId) {
           ctx.waitUntil(
             handleCallback(env, cb, url.origin).catch((err) => {
               console.error("Callback error:", err.message);
@@ -609,20 +804,25 @@ export default {
       }
 
       const msg = update?.message;
-      if (msg && String(msg.chat?.id) === String(env.TELEGRAM_CHAT_ID) && typeof msg.text === "string") {
-        ctx.waitUntil(
-          handleTextCommand(env, msg.text, url.origin).catch((err) => {
-            console.error("Command error:", err.message);
-            return tgCall(env, "sendMessage", {
-              chat_id: env.TELEGRAM_CHAT_ID,
-              text: `Command error: ${err.message}`,
-            }).catch(() => {});
-          })
-        );
+      if (msg && typeof msg.text === "string") {
+        const chatId = msg.chat?.id;
+        const chatType = msg.chat?.type || "private";
+        const allowed = multiUser ? chatType === "private" : isAdmin(env, chatId);
+        if (allowed && chatId) {
+          ctx.waitUntil(
+            handleTextCommand(env, msg, url.origin).catch((err) => {
+              console.error("Command error:", err.message);
+              return tgCall(env, "sendMessage", {
+                chat_id: chatId,
+                text: `Error: ${err.message}`,
+              }).catch(() => {});
+            })
+          );
+        }
       }
       return new Response("ok", { status: 200 });
     }
 
-    return new Response("OK", { status: 200 });
+    return new Response("Not Found", { status: 404 });
   },
 };

@@ -1009,11 +1009,72 @@ def sync_commands(store: StateStore):
     print(f"Processed {processed} Telegram command(s); paused={state['paused']}")
 
 
+def broadcast_via_worker(post: dict, info: dict, raw_image: bytes, worker_url: str, secret: str):
+    """Single-scan -> multi-user fan-out via Cloudflare Worker /api/broadcast."""
+    endpoint = worker_url.rstrip("/") + "/api/broadcast"
+    p = urlparse(endpoint)
+    if p.scheme != "https" or not p.hostname:
+        raise RuntimeError("Invalid WORKER_URL (HTTPS required)")
+
+    unknown_hashes = [item["hash"] for item in info.get("unknown_crops", [])]
+    payload = {
+        "post": {
+            "id": int(post["id"]),
+            "photo": post["photo"],
+            "link": post["link"],
+            "hashtags": post.get("hashtags", []),
+        },
+        "tasks": info["tasks"],
+        "rewards": info["rewards"],
+        "unknown_hashes": unknown_hashes,
+    }
+    try:
+        resp = SESSION.post(
+            endpoint,
+            headers={"X-Broadcast-Secret": secret, "Content-Type": "application/json"},
+            json=payload,
+            timeout=(10, 55),
+            allow_redirects=False,
+        )
+    except requests.RequestException:
+        raise RuntimeError("Worker broadcast request failed (details hidden)") from None
+    if resp.status_code != 200:
+        raise RuntimeError(f"Worker broadcast failed (HTTP {resp.status_code})")
+    data = resp.json()
+    print(
+        f"Worker broadcast done: post={post['id']}; already={data.get('already_broadcasted')}; "
+        f"matched={data.get('matched_count')}; sent={data.get('sent_count')}"
+    )
+
+    fresh_set = set(data.get("fresh_unknown_hashes", []))
+    fresh_crops = [item for item in info.get("unknown_crops", []) if item["hash"] in fresh_set]
+    if fresh_crops:
+        token, admin_chat_id = _require_telegram_secrets()
+        collage = render_unknown_collage(raw_image, fresh_crops)
+        tg_send_photo(token, admin_chat_id, collage, format_unknown_caption(fresh_crops, "en"), post_url=post.get("link"), lang="en")
+        print(f"Sent admin unknown-icon alert ({len(fresh_crops)} new item(s))")
+
+
 def notify(post: dict, store: StateStore):
     catalog = get_catalog()
+    mid = int(post["id"])
+
+    # Multi-user broadcast mode when WORKER_URL + BROADCAST_SECRET are configured
+    worker_url = os.getenv("WORKER_URL", "").strip()
+    broadcast_secret = os.getenv("BROADCAST_SECRET", "").strip()
+    if worker_url and broadcast_secret and not store.local_path:
+        raw = download_image(post["photo"])
+        info = classify_hell_image(raw, post.get("hashtags", []), catalog)
+        print(
+            f"Latest #Hell id={mid}; tasks={info['tasks']}; rewards={info['rewards']}; "
+            f"unknown=({info['unknown_tasks']},{info['unknown_rewards']})"
+        )
+        broadcast_via_worker(post, info, raw, worker_url, broadcast_secret)
+        write_cache_marker(mid)
+        return
+
     state = store.load()
     lang = normalize_lang(state.get("lang"))
-    mid = int(post["id"])
 
     if not store.using_gist and not store.local_path:
         print("Gist secrets not configured; using default read-only filter (artifact).")

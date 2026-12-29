@@ -460,8 +460,8 @@ function renderMiniAppHtml() {
     --border-strong: #dedee6;
     --ink: #141418;
     --ink-2: #5e5e68;
-    --muted: #9898a3;
-    --pill-bg: #f3f3f6;
+    --muted: #9494a0;
+    --pill-bg: #f2f2f6;
     --accent-grad: linear-gradient(115deg, #27157f 0%, #6d44d8 52%, #eb6ec8 100%);
     --accent-seg-1: linear-gradient(115deg, #231173 0%, #4431b5 100%);
     --accent-seg-2: linear-gradient(115deg, #5c6be0 0%, #e771ca 100%);
@@ -476,53 +476,60 @@ function renderMiniAppHtml() {
   html, body {
     margin: 0;
     padding: 0;
-    background: var(--outer);
+    background: var(--surface);
     color: var(--ink);
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 14px;
-    line-height: 1.4;
+    font-size: 13.5px;
+    line-height: 1.35;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
-  body { padding: 10px 10px 110px; }
+  body { padding-bottom: 84px; }
 
-  .sheet {
-    max-width: 560px;
-    margin: 0 auto;
+  @media (min-width: 580px) {
+    html, body { background: var(--outer); }
+    body { padding: 12px 12px 88px; }
+    .sheet {
+      max-width: 580px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(18, 18, 28, 0.03);
+    }
+  }
+
+  /* Ultra-compact Sticky Header (~82px total including tabs) */
+  .sticky-top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 20px 16px 18px;
-    box-shadow: 0 2px 14px rgba(18, 18, 28, 0.03);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
   }
-
-  /* Editorial Header */
   .head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 8px;
+    margin-bottom: 7px;
   }
   .serif-title {
     margin: 0;
     font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
-    font-size: 32px;
+    font-size: 23px;
     font-weight: 400;
-    line-height: 1.05;
+    line-height: 1;
     letter-spacing: -0.01em;
     color: var(--ink);
-  }
-  .subtitle {
-    margin: 5px 0 0;
-    font-size: 13px;
-    color: var(--ink-2);
-    font-weight: 400;
+    white-space: nowrap;
   }
   .head-tools {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding-top: 4px;
+    gap: 5px;
     flex-shrink: 0;
   }
   .chip-btn {
@@ -530,47 +537,49 @@ function renderMiniAppHtml() {
     background: var(--surface);
     color: var(--ink-2);
     border-radius: 999px;
-    padding: 5px 10px;
-    font-size: 12px;
+    padding: 4px 9px;
+    font-size: 11.5px;
     font-weight: 500;
     font-family: inherit;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    white-space: nowrap;
   }
   .chip-btn:active { background: var(--pill-bg); }
   .dot {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: #6d44d8;
     display: inline-block;
   }
   .dot.paused { background: #c4c4ce; }
 
-  /* Segmented Navigation (Apply context to style) */
+  /* Compact Segmented Tabs */
   .seg-wrap {
     background: var(--group);
     border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 4px;
+    border-radius: 10px;
+    padding: 3px;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    margin-bottom: 14px;
+    gap: 3px;
   }
   .seg-btn {
     border: 1px solid transparent;
     background: transparent;
     color: var(--ink-2);
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
-    padding: 8px 6px;
-    border-radius: 9px;
+    padding: 6px 4px;
+    border-radius: 7px;
     cursor: pointer;
-    transition: background 0.12s ease, color 0.12s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .seg-btn.active {
     background: var(--surface);
@@ -579,24 +588,26 @@ function renderMiniAppHtml() {
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
 
-  /* Group Containers */
+  .body-pad { padding: 10px 10px 4px; }
+
+  /* Compact Group Cards */
   .group {
     background: var(--group);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 12px;
-    margin-bottom: 12px;
+    border-radius: 14px;
+    padding: 9px;
+    margin-bottom: 10px;
   }
   .group-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 7px;
     padding: 0 2px;
   }
   .group-label {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--ink-2);
   }
@@ -605,19 +616,18 @@ function renderMiniAppHtml() {
     background: transparent;
     color: var(--muted);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
     padding: 2px 4px;
   }
   .link-btn:active { color: var(--ink); }
 
-  /* Inline Mode Switch (Include / Exclude) */
   .mini-seg {
     display: inline-flex;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 7px;
     padding: 2px;
     gap: 2px;
   }
@@ -628,8 +638,8 @@ function renderMiniAppHtml() {
     font-family: inherit;
     font-size: 11px;
     font-weight: 500;
-    padding: 3px 9px;
-    border-radius: 6px;
+    padding: 2px 8px;
+    border-radius: 5px;
     cursor: pointer;
   }
   .mini-seg button.inc-on { background: var(--violet-soft); color: var(--violet-ring); }
@@ -648,71 +658,71 @@ function renderMiniAppHtml() {
   }
   ${spriteCssRules.join("\n  ")}
 
-  /* Task Banner Grid */
+  /* Responsive Task Banner Grid: 3 cols on modern phones, 2 on tiny screens, 4 on desktop */
   .task-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
+    gap: 6px;
   }
   .task-card {
     position: relative;
     background: var(--surface);
     border: 1.5px solid var(--border);
-    border-radius: 12px;
-    padding: 7px;
+    border-radius: 10px;
+    padding: 5px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     user-select: none;
     contain: layout style paint;
   }
   .task-card .art {
     width: 100%;
-    max-width: 152px;
     aspect-ratio: 80 / 36;
-    border-radius: 7px;
+    border-radius: 6px;
     border: 1px solid rgba(20, 20, 28, 0.08);
   }
   .task-card .lbl {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     color: var(--ink);
     text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
 
-  /* Reward & Chest Icon Grid */
+  /* Responsive Reward & Chest Icon Grid: 4-5 cols on phone, 6-7 on desktop */
   .icon-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 7px;
-  }
-  @media (min-width: 480px) {
-    .icon-grid { grid-template-columns: repeat(5, 1fr); }
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 6px;
   }
   .icon-card {
     position: relative;
     background: var(--surface);
     border: 1.5px solid var(--border);
-    border-radius: 12px;
-    padding: 7px 4px 6px;
+    border-radius: 10px;
+    padding: 6px 3px 5px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     user-select: none;
     contain: layout style paint;
   }
   .icon-card .art {
-    width: 48px;
-    height: 48px;
-    border-radius: 8px;
+    width: 44px;
+    height: 44px;
+    border-radius: 7px;
     border: 1px solid rgba(20, 20, 28, 0.08);
   }
   .icon-card .lbl {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 500;
     color: var(--ink-2);
     text-align: center;
@@ -732,12 +742,12 @@ function renderMiniAppHtml() {
   .sel-exc .lbl { color: #9f1239; }
   .badge {
     position: absolute;
-    top: 5px;
-    right: 5px;
-    width: 18px;
-    height: 18px;
+    top: 3px;
+    right: 3px;
+    width: 16px;
+    height: 16px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 600;
     display: none;
     align-items: center;
@@ -746,133 +756,112 @@ function renderMiniAppHtml() {
   .sel-inc .badge { display: flex; background: var(--accent-grad); color: #fff; }
   .sel-exc .badge { display: flex; background: var(--rose-ring); color: #fff; }
 
-  /* Selection Meter Card (Memory selection style) */
+  /* Compact Status Meter (shown on Active Rules tab below the list) */
   .meter-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 14px;
-    margin-bottom: 12px;
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 10px;
   }
   .meter-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .meter-pill {
     font-size: 11px;
     font-weight: 500;
     color: var(--ink-2);
-    background: var(--surface);
+    background: var(--group);
     border: 1px solid var(--border);
     border-radius: 999px;
-    padding: 3px 9px;
+    padding: 2px 8px;
   }
   .meter-num {
     font-family: "Instrument Serif", Georgia, serif;
-    font-size: 32px;
+    font-size: 26px;
     line-height: 1.05;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
-  .meter-num span { color: var(--muted); font-size: 22px; }
+  .meter-num span { color: var(--muted); font-size: 18px; }
   .meter-bar {
-    height: 22px;
-    border-radius: 8px;
+    height: 14px;
+    border-radius: 6px;
     background: var(--blush-track);
     display: flex;
     overflow: hidden;
     gap: 2px;
     padding: 2px;
-    margin-bottom: 10px;
   }
   .meter-seg {
     height: 100%;
-    border-radius: 6px;
-    transition: width 0.16s ease;
+    border-radius: 4px;
+    transition: width 0.14s ease;
   }
   .meter-seg.t { background: var(--accent-seg-1); }
   .meter-seg.r { background: var(--accent-seg-2); }
   .meter-seg.x { background: var(--accent-seg-3); }
-  .meter-legend {
+
+  /* Rule Rows */
+  .row-stack { display: flex; flex-direction: column; gap: 7px; }
+  .rule-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    flex-wrap: wrap;
   }
-  .legend-pill {
-    font-size: 11px;
-    color: var(--ink-2);
-    background: var(--pill-bg);
-    border-radius: 999px;
-    padding: 3px 9px;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .ldot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
-  .ldot.t { background: #36229c; }
-  .ldot.r { background: #c567d4; }
-  .ldot.x { background: #e1487a; }
-  .ldot.e { background: #e5b7d5; }
-
-  /* Rule Rows (Recommended for this task style) */
-  .row-stack { display: flex; flex-direction: column; gap: 8px; }
-  .rule-row {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 11px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .rule-row.disabled { opacity: 0.56; }
+  .rule-row.disabled { opacity: 0.54; }
   .icon-tray {
-    min-width: 40px;
-    min-height: 40px;
-    max-width: 96px;
+    min-width: 36px;
+    min-height: 36px;
+    max-width: 72px;
     background: var(--group);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 4px;
+    border-radius: 9px;
+    padding: 3px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 2px;
     flex-shrink: 0;
   }
-  .mini-t { width: 46px; height: 21px; border-radius: 4px; }
-  .mini-r { width: 26px; height: 26px; border-radius: 5px; }
+  .mini-t { width: 42px; height: 19px; border-radius: 4px; }
+  .mini-r { width: 24px; height: 24px; border-radius: 5px; }
   .mini-exc { outline: 1.5px solid var(--rose-ring); opacity: 0.72; }
   .row-body { min-width: 0; flex: 1; }
   .row-title-line {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
   }
   .row-title {
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 500;
     color: var(--ink);
+    word-break: break-word;
   }
   .tag-pill {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 500;
     color: var(--ink-2);
     background: var(--pill-bg);
     border-radius: 999px;
-    padding: 2px 7px;
+    padding: 1px 6px;
+    white-space: nowrap;
   }
   .row-sub {
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--muted);
     margin-top: 2px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -880,13 +869,12 @@ function renderMiniAppHtml() {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .row-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .row-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-  /* Signature Indigo-Violet-Pink Gradient Switch */
   .switch {
     position: relative;
-    width: 40px;
-    height: 22px;
+    width: 38px;
+    height: 21px;
     border-radius: 999px;
     background: #e2e2ea;
     border: none;
@@ -900,22 +888,22 @@ function renderMiniAppHtml() {
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     border-radius: 50%;
     background: #ffffff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
     transition: transform 0.14s ease;
   }
-  .switch.on::after { transform: translateX(18px); }
+  .switch.on::after { transform: translateX(17px); }
 
   .icon-btn {
-    border: 1px solid transparent;
+    border: none;
     background: transparent;
     color: var(--muted);
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -929,16 +917,16 @@ function renderMiniAppHtml() {
     background: var(--surface);
     color: var(--ink);
     border-radius: 999px;
-    padding: 5px 11px;
+    padding: 4px 10px;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
     flex-shrink: 0;
   }
   .preset-add:active { background: var(--violet-soft); border-color: var(--violet-ring); color: var(--violet-ring); }
 
-  /* Sticky Clean Bottom Composer Bar */
+  /* Compact Sticky Bottom Composer Bar with Integrated 6px Segmented Meter */
   .bottom-bar {
     position: fixed;
     left: 0;
@@ -947,48 +935,75 @@ function renderMiniAppHtml() {
     z-index: 40;
     background: var(--surface);
     border-top: 1px solid var(--border);
-    padding: 10px 14px 14px;
+    padding: 7px 12px 10px;
   }
-  .bottom-inner {
-    max-width: 540px;
-    margin: 0 auto;
+  .bottom-inner { max-width: 556px; margin: 0 auto; }
+  .mini-meter {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--blush-track);
+    display: flex;
+    overflow: hidden;
+    gap: 2px;
+    margin-bottom: 7px;
+  }
+  .mini-meter .meter-seg { border-radius: 999px; }
+  .bottom-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
   }
   .preview-box { min-width: 0; flex: 1; }
-  .preview-kicker { font-size: 11px; color: var(--muted); }
+  .preview-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
   .preview-text {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .bottom-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .btn-clear {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 8px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
   .btn-primary {
     border: none;
     background: var(--accent-grad);
     color: #ffffff;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
-    padding: 10px 18px;
-    border-radius: 11px;
+    padding: 8px 14px;
+    border-radius: 9px;
     cursor: pointer;
-    flex-shrink: 0;
+    white-space: nowrap;
   }
   .btn-primary:disabled { background: #e8e8ee; color: var(--muted); cursor: not-allowed; }
 
   .toast {
     position: fixed;
-    top: 14px;
+    top: 10px;
     left: 50%;
     transform: translateX(-50%);
     background: var(--ink);
     color: #ffffff;
-    padding: 8px 14px;
+    padding: 7px 13px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 500;
@@ -998,17 +1013,17 @@ function renderMiniAppHtml() {
     transition: opacity 0.14s ease;
     max-width: 90%;
     text-align: center;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   }
   .toast.show { opacity: 1; }
   .empty-box {
     text-align: center;
-    padding: 24px 12px;
+    padding: 20px 12px;
     color: var(--muted);
     background: var(--surface);
     border: 1px dashed var(--border-strong);
     border-radius: 12px;
-    font-size: 13px;
+    font-size: 12.5px;
   }
   .hidden { display: none !important; }
 </style>
@@ -1017,124 +1032,111 @@ function renderMiniAppHtml() {
   <div id="toast" class="toast"></div>
 
   <div class="sheet">
-    <div class="head">
-      <div>
+    <div class="sticky-top">
+      <div class="head">
         <h1 class="serif-title">Hell composer</h1>
-        <p class="subtitle">Chọn nhiệm vụ và vật phẩm muốn nhận thông báo.</p>
+        <div class="head-tools">
+          <button id="btnPause" class="chip-btn" onclick="togglePause()">
+            <span id="statusDot" class="dot"></span>
+            <span id="statusText">Đang chạy</span>
+          </button>
+          <button class="chip-btn" onclick="runTest()">Test</button>
+        </div>
       </div>
-      <div class="head-tools">
-        <button id="btnPause" class="chip-btn" onclick="togglePause()">
-          <span id="statusDot" class="dot"></span>
-          <span id="statusText">Đang chạy</span>
-        </button>
-        <button class="chip-btn" onclick="runTest()">Test</button>
+      <div class="seg-wrap">
+        <button id="tabBuild" class="seg-btn active" onclick="switchTab('build')">Tạo mới</button>
+        <button id="tabList" class="seg-btn" onclick="switchTab('list')">Đang cài (<span id="ruleCount">...</span>)</button>
+        <button id="tabPresets" class="seg-btn" onclick="switchTab('presets')">Mẫu nhanh</button>
       </div>
     </div>
 
-    <div class="seg-wrap">
-      <button id="tabBuild" class="seg-btn active" onclick="switchTab('build')">Tạo bộ lọc</button>
-      <button id="tabList" class="seg-btn" onclick="switchTab('list')">Đang cài (<span id="ruleCount">...</span>)</button>
-      <button id="tabPresets" class="seg-btn" onclick="switchTab('presets')">Mẫu nhanh</button>
-    </div>
+    <div class="body-pad">
+      <div id="errBox" class="empty-box hidden"></div>
 
-    <div id="errBox" class="empty-box hidden"></div>
-
-    <!-- TAB 1: VISUAL COMPOSER -->
-    <div id="viewBuild">
-      <div class="meter-card">
-        <div class="meter-top">
-          <span class="group-label">Lựa chọn hiện tại</span>
-          <span id="meterPill" class="meter-pill">0 / 33 mục</span>
-        </div>
-        <div class="meter-num"><b id="meterCount">0</b> <span>/ 33 mục</span></div>
-        <div class="meter-bar">
-          <div id="segT" class="meter-seg t" style="width:0%"></div>
-          <div id="segR" class="meter-seg r" style="width:0%"></div>
-          <div id="segX" class="meter-seg x" style="width:0%"></div>
-        </div>
-        <div class="meter-legend">
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <span class="legend-pill"><span class="ldot t"></span>Nhiệm vụ</span>
-            <span class="legend-pill"><span class="ldot r"></span>Thưởng</span>
-            <span class="legend-pill"><span class="ldot x"></span>Loại trừ</span>
+      <!-- TAB 1: VISUAL COMPOSER (icons start immediately!) -->
+      <div id="viewBuild">
+        <div class="group">
+          <div class="group-head">
+            <span class="group-label">Nhiệm vụ · trống = tất cả</span>
+            <div class="mini-seg">
+              <button id="modeInc" class="inc-on" onclick="setTaskMode('inc')">Nhận</button>
+              <button id="modeExc" onclick="setTaskMode('exc')">Loại trừ</button>
+            </div>
           </div>
-          <button class="link-btn" onclick="clearDraft()">Xóa chọn</button>
+          <div id="taskGrid" class="task-grid"></div>
+        </div>
+
+        <div class="group">
+          <div class="group-head">
+            <span class="group-label">Phần thưởng ưu tiên</span>
+          </div>
+          <div id="priorityGrid" class="icon-grid"></div>
+        </div>
+
+        <div class="group">
+          <div class="group-head">
+            <span class="group-label">Rương quái</span>
+          </div>
+          <div id="chestGrid" class="icon-grid"></div>
         </div>
       </div>
 
-      <div class="group">
-        <div class="group-head">
-          <span class="group-label">Nhiệm vụ (để trống = tất cả)</span>
-          <div class="mini-seg">
-            <button id="modeInc" class="inc-on" onclick="setTaskMode('inc')">Nhận</button>
-            <button id="modeExc" onclick="setTaskMode('exc')">Loại trừ</button>
+      <!-- TAB 2: ACTIVE RULES -->
+      <div id="viewList" class="hidden">
+        <div class="group">
+          <div class="group-head">
+            <span class="group-label">Bộ lọc đang áp dụng</span>
+            <button class="link-btn" onclick="resetRules()">đặt lại mặc định</button>
+          </div>
+          <div id="ruleList" class="row-stack">
+            <div class="empty-box">Đang tải bộ lọc...</div>
           </div>
         </div>
-        <div id="taskGrid" class="task-grid"></div>
-      </div>
 
-      <div class="group">
-        <div class="group-head">
-          <span class="group-label">Phần thưởng ưu tiên (13)</span>
-        </div>
-        <div id="priorityGrid" class="icon-grid"></div>
-      </div>
-
-      <div class="group">
-        <div class="group-head">
-          <span class="group-label">Rương quái (13)</span>
-        </div>
-        <div id="chestGrid" class="icon-grid"></div>
-      </div>
-    </div>
-
-    <!-- TAB 2: ACTIVE RULES -->
-    <div id="viewList" class="hidden">
-      <div class="group">
-        <div class="group-head">
-          <span class="group-label">Bộ lọc đang áp dụng</span>
-          <button class="link-btn" onclick="resetRules()">đặt lại mặc định</button>
-        </div>
-        <div id="ruleList" class="row-stack">
-          <div class="empty-box">Đang tải bộ lọc...</div>
+        <div class="meter-card">
+          <div class="meter-top">
+            <span class="group-label">Tình trạng bộ lọc</span>
+            <span id="lastPostInfo" class="meter-pill">Bài gần nhất: —</span>
+          </div>
+          <div class="meter-num"><b id="activeRatio">0</b> <span id="totalRatio">/ 0 đang bật</span></div>
+          <div class="meter-bar">
+            <div id="segActive" class="meter-seg t" style="width:0%"></div>
+          </div>
         </div>
       </div>
 
-      <div class="meter-card">
-        <div class="meter-top">
-          <span class="group-label">Tình trạng bộ lọc</span>
-          <span id="lastPostInfo" class="meter-pill">Bài gần nhất: —</span>
+      <!-- TAB 3: PRESETS -->
+      <div id="viewPresets" class="hidden">
+        <div class="group">
+          <div class="group-head">
+            <span class="group-label">Thêm nhanh 1 chạm</span>
+          </div>
+          <div id="presetList" class="row-stack"></div>
         </div>
-        <div class="meter-num"><b id="activeRatio">0</b> <span id="totalRatio">/ 0 bộ lọc bật</span></div>
-        <div class="meter-bar">
-          <div id="segActive" class="meter-seg t" style="width:0%"></div>
-        </div>
-        <div class="meter-legend">
-          <span class="legend-pill"><span class="ldot t"></span>Đang bật</span>
-          <span class="legend-pill"><span class="ldot e"></span>Đang tắt</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB 3: PRESETS -->
-    <div id="viewPresets" class="hidden">
-      <div class="group">
-        <div class="group-head">
-          <span class="group-label">Mẫu gợi ý thêm nhanh 1 chạm</span>
-        </div>
-        <div id="presetList" class="row-stack"></div>
       </div>
     </div>
   </div>
 
-  <!-- STICKY COMPOSER SAVE BAR -->
+  <!-- COMPACT STICKY BOTTOM COMPOSER BAR -->
   <div id="bottomBar" class="bottom-bar">
     <div class="bottom-inner">
-      <div class="preview-box">
-        <div class="preview-kicker">Quy tắc sẽ lưu</div>
-        <div id="previewLine" class="preview-text">Chạm vào hình để bắt đầu chọn</div>
+      <div class="mini-meter">
+        <div id="segT" class="meter-seg t" style="width:0%"></div>
+        <div id="segR" class="meter-seg r" style="width:0%"></div>
+        <div id="segX" class="meter-seg x" style="width:0%"></div>
       </div>
-      <button id="btnSave" class="btn-primary" disabled onclick="saveDraft()">Lưu bộ lọc</button>
+      <div class="bottom-row">
+        <div class="preview-box">
+          <div class="preview-meta">
+            <span id="meterPill">0 / 33 mục</span>
+          </div>
+          <div id="previewLine" class="preview-text">Chạm vào hình để bắt đầu chọn</div>
+        </div>
+        <div class="bottom-actions">
+          <button id="btnClear" class="btn-clear hidden" onclick="clearDraft()">Xóa</button>
+          <button id="btnSave" class="btn-primary" disabled onclick="saveDraft()">Lưu bộ lọc</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1144,15 +1146,15 @@ CATALOG.byCode = {};
 CATALOG.tasks.forEach((t) => { t.kind = "t"; CATALOG.byCode[t.code] = t; });
 CATALOG.rewards.forEach((r) => { r.kind = "r"; CATALOG.byCode[r.code] = r; });
 
-const TRASH_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
   try {
-    tg.setHeaderColor("#f5f5f7");
-    tg.setBackgroundColor("#f5f5f7");
+    tg.setHeaderColor("#ffffff");
+    tg.setBackgroundColor("#ffffff");
   } catch {}
 }
 
@@ -1271,13 +1273,13 @@ function updatePreviewAndMeter() {
   const nX = DRAFT.excTasks.size;
   const total = nT + nR + nX;
 
-  document.getElementById("meterCount").textContent = String(total);
-  document.getElementById("meterPill").textContent = total + " / 33 mục";
-  // Give visible proportional segments scaled cleanly against 12 items max visual fill
-  const denom = Math.max(total, 8);
-  document.getElementById("segT").style.width = (nT ? Math.max(8, (nT / denom) * 100) : 0) + "%";
-  document.getElementById("segR").style.width = (nR ? Math.max(8, (nR / denom) * 100) : 0) + "%";
-  document.getElementById("segX").style.width = (nX ? Math.max(8, (nX / denom) * 100) : 0) + "%";
+  document.getElementById("meterPill").textContent = total ? ("Đã chọn " + total + " mục") : "0 mục đã chọn";
+  document.getElementById("btnClear").classList.toggle("hidden", total === 0);
+
+  const denom = Math.max(total, 6);
+  document.getElementById("segT").style.width = (nT ? Math.max(10, (nT / denom) * 100) : 0) + "%";
+  document.getElementById("segR").style.width = (nR ? Math.max(10, (nR / denom) * 100) : 0) + "%";
+  document.getElementById("segX").style.width = (nX ? Math.max(10, (nX / denom) * 100) : 0) + "%";
 
   const built = buildDraftExpr();
   const prevEl = document.getElementById("previewLine");
@@ -1352,7 +1354,7 @@ function renderHeaderAndList() {
   const enabledCnt = STATE.rules.filter((r) => r.enabled).length;
   document.getElementById("ruleCount").textContent = String(totalCnt);
   document.getElementById("activeRatio").textContent = String(enabledCnt);
-  document.getElementById("totalRatio").textContent = "/ " + totalCnt + " bộ lọc bật";
+  document.getElementById("totalRatio").textContent = "/ " + totalCnt + " đang bật";
   document.getElementById("segActive").style.width = (totalCnt ? (enabledCnt / totalCnt) * 100 : 0) + "%";
 
   document.getElementById("statusDot").className = "dot" + (STATE.paused ? " paused" : "");
@@ -1363,7 +1365,7 @@ function renderHeaderAndList() {
 
   const listEl = document.getElementById("ruleList");
   if (!totalCnt) {
-    listEl.innerHTML = '<div class="empty-box">Chưa có bộ lọc nào. Chuyển sang <b>Tạo bộ lọc</b> để chọn hình.</div>';
+    listEl.innerHTML = '<div class="empty-box">Chưa có bộ lọc nào. Chuyển sang <b>Tạo mới</b> để chọn hình.</div>';
     return;
   }
 
@@ -1406,7 +1408,7 @@ function renderHeaderAndList() {
       '<div class="row-body">' +
         '<div class="row-title-line">' +
           '<span class="row-title">' + title + '</span>' +
-          '<span class="tag-pill">#' + r.id + ' · ' + itemCount + ' mục</span>' +
+          '<span class="tag-pill">#' + r.id + '</span>' +
         '</div>' +
         '<div class="row-sub">' + r.expr + '</div>' +
       '</div>' +
@@ -1824,13 +1826,13 @@ export default {
       });
     }
 
-    // 2. Visual Telegram Mini App UI (cacheable 5 min, zero secrets in HTML)
+    // 2. Visual Telegram Mini App UI (short 30s cache for fast UI updates)
     if (url.pathname === "/app" && request.method === "GET") {
       return new Response(renderMiniAppHtml(), {
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "public, max-age=300",
+          "Cache-Control": "public, max-age=30",
         },
       });
     }

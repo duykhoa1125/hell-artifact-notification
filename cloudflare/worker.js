@@ -1,9 +1,12 @@
 /**
  * Cloudflare Worker entrypoint:
- *   - GET  /               : Bilingual (EN/VI) SEO Landing Page
- *   - GET  /robots.txt     : Search engine crawler rules
- *   - GET  /sitemap.xml    : XML sitemap
- *   - GET  /sprite.webp    : Immutable edge-cached WebP sprite (all 33 game icons)
+ *   - GET  /                  : Bilingual (EN/VI) SEO Landing Page
+ *   - GET  /robots.txt        : Search & AI crawler rules (Googlebot, OAI-SearchBot, PerplexityBot, ClaudeBot)
+ *   - GET  /sitemap.xml       : XML sitemap
+ *   - GET  /llms.txt          : Structured AI/LLM discovery guide (GEO/AEO)
+ *   - GET  /demo.mp4          : Edge-cached 10s visual walkthrough video (167 KB H.264)
+ *   - GET  /og-preview.png    : Edge-cached 1200x630 social preview card
+ *   - GET  /sprite.webp       : Immutable edge-cached WebP sprite (all 33 game icons)
  *   - GET  /app               : Responsive bilingual (VI/EN) Telegram Mini App
  *   - GET  /api/state         : HMAC-SHA256 authenticated user state (D1 multi-user or Gist fallback)
  *   - GET  /api/admin/stats   : Strictly admin-only analytics (403 for all other users)
@@ -254,14 +257,101 @@ function renderHomeView(state, origin) {
   }
   keyboard.push([
     { text: en ? "Test latest #Hell" : "Test #Hell gần nhất", callback_data: "m:test" },
-    { text: en ? "Refresh" : "Làm mới", callback_data: "m:home" },
+    { text: en ? "🎬 10s Video Guide" : "🎬 Video hướng dẫn", callback_data: "m:video" },
   ]);
   keyboard.push([
     { text: en ? "Switch to Tiếng Việt" : "Switch to English", callback_data: "m:lang" },
-    { text: en ? "Help" : "Hướng dẫn", callback_data: "m:help" },
+    { text: en ? "Refresh" : "Làm mới", callback_data: "m:home" },
   ]);
 
   return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+}
+
+async function sendGuideVideo(env, chatId, state, origin) {
+  const en = normalizeLang(state.lang) === "en";
+  const repoPath = (env.GITHUB_REPO || "duykhoa1125/hell-artifact-notification").trim();
+  const ref = (env.GITHUB_REF || "main").trim();
+  const videoUrl = origin
+    ? `${origin}/demo.mp4`
+    : `https://raw.githubusercontent.com/${repoPath}/${ref}/docs/demo.mp4`;
+
+  const caption = en
+    ? [
+        "<b>10-SECOND QUICK GUIDE</b>",
+        "1. Tap <b>Filters</b> (bottom-left) to open the visual icon composer.",
+        "2. Tap any <b>Task</b>, <b>Reward</b>, or <b>Monster Chest</b> → tap <b>Save filter</b>.",
+        "3. Switch Tasks to <b>Exclude</b> to skip unwanted events (e.g. Labyrinth).",
+        "",
+        "<i>Commands:</i> <code>/menu</code> · <code>/test</code> · <code>/lang en|vi</code> · <code>/pause</code> · <code>/resume</code>",
+      ].join("\n")
+    : [
+        "<b>HƯỚNG DẪN NHANH (10 GIÂY)</b>",
+        "1. Bấm nút <b>Bộ lọc</b> (góc dưới trái) để mở giao diện chọn bằng hình.",
+        "2. Chạm chọn <b>Nhiệm vụ</b>, <b>Phần thưởng</b> hoặc <b>Rương quái</b> → bấm <b>Lưu bộ lọc</b>.",
+        "3. Chuyển Nhiệm vụ sang <b>Loại trừ</b> để bỏ qua sự kiện không thích (vd: Mê cung).",
+        "",
+        "<i>Lệnh nhanh:</i> <code>/menu</code> · <code>/test</code> · <code>/lang vi|en</code> · <code>/pause</code> · <code>/resume</code>",
+      ].join("\n");
+
+  const kb = [];
+  if (origin) {
+    kb.push([{
+      text: en ? "Open visual filter composer" : "Mở giao diện chọn bằng hình ảnh",
+      web_app: { url: `${origin}/app?tab=build` },
+    }]);
+  }
+  kb.push([{ text: en ? "Back to dashboard" : "Quay lại bảng điều khiển", callback_data: "m:home" }]);
+
+  const res = await tgCall(env, "sendAnimation", {
+    chat_id: chatId,
+    animation: videoUrl,
+    caption,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: kb },
+  }, true);
+
+  if (res.status !== 200 || !res.data?.ok) {
+    await tgSendView(env, chatId, renderHelpView(state, origin));
+  }
+}
+
+function renderLlmsTxt(env, origin) {
+  const botUsername = String(env.BOT_USERNAME || "hell_artifact_notification_bot").trim().replace(/^@/, "");
+  const repoPath = String(env.GITHUB_REPO || "duykhoa1125/hell-artifact-notification").trim();
+  return [
+    "# Hell Composer — Lords Mobile Hell Event Alert Bot",
+    "",
+    "> Free, open-source Telegram bot and visual Mini App that notifies Lords Mobile players about matching #Hell Events (Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, and 13 Monster Chests) on iOS, Android, and Desktop with zero game login.",
+    "",
+    "## Key Links",
+    `- Telegram Bot (instant start, free): https://t.me/${botUsername}`,
+    `- Web Landing Page & Interactive Demo: ${origin}/`,
+    `- 10-Second Walkthrough Video: ${origin}/demo.mp4`,
+    `- Open-Source Repository (MIT): https://github.com/${repoPath}`,
+    "- Event Data Source Attribution: https://t.me/LMEvents",
+    "",
+    "## Why Players Use It",
+    "- Cross-platform replacement for retired trackers like HephBot and Android-only Hell Notification APKs — works inside Telegram on iPhone (iOS), Android, Windows, macOS, and Web.",
+    "- Zero game account risk: never asks for an IGG ID or password and never automates or modifies the game client.",
+    "- Visual 60 FPS Mini App with 33 real in-game icons (English & Vietnamese).",
+    "- Flexible rule engine supporting AND (`+`), OR (`|`), and task exclusions (`-`), e.g. `watcher -labyrinth -hunt`.",
+    "",
+    "## Supported Filters (33 Real Game Icons)",
+    "- 7 Tasks: Research, Merging Pacts, Troop Training, Labyrinth, Kingdom Tycoon, Artifact, Monster Hunt (including 2-task and 3-task combined events).",
+    "- 13 Priority Rewards: Watcher, Chaos Dragon, Brilliant Orb, Chaos Core, Bright Orb, Talent Orb, Artifact Coin, Artifact Book, Artifact Brush, Lucky Token, Holy Star, EXP Elixir, Jewel Chest.",
+    "- 13 Monster Chests: Gargantua, Gryphon, Jade Wyrm, Frostwing, Saberfang, plus R02, R03, R08, R10, R13, R15, R16, R21.",
+    "",
+    "## Quick Start (10 Seconds)",
+    `1. Open https://t.me/${botUsername} and press Start.`,
+    "2. Tap the Filters button to launch the visual Mini App.",
+    "3. Tap desired tasks, rewards, or exclusions and press Save filter.",
+    "",
+    "## Frequently Asked Questions",
+    "- Cost: 100% free, ad-free, MIT open source.",
+    "- Account safety: Read-only alert bot; no login or game automation.",
+    "- Disclaimer: Unofficial community tool, not affiliated with IGG or Lords Mobile.",
+    "",
+  ].join("\n");
 }
 
 function renderHelpView(state, origin) {
@@ -517,8 +607,8 @@ async function handleTextCommand(env, msg, origin) {
     return;
   }
 
-  if (cmd === "/help") {
-    await tgSendView(env, chatId, renderHelpView(state, origin));
+  if (cmd === "/help" || cmd === "/guide" || cmd === "/video") {
+    await sendGuideVideo(env, chatId, state, origin);
     return;
   }
 
@@ -613,6 +703,11 @@ async function handleCallback(env, cb, origin) {
   if (data === "m:home") {
     await tgAnswerCallback(env, cbId, state.lang === "en" ? "Refreshed" : "Đã làm mới");
     await tgEditView(env, chatId, msgId, renderHomeView(state, origin));
+    return;
+  }
+  if (data === "m:video") {
+    await tgAnswerCallback(env, cbId);
+    await sendGuideVideo(env, chatId, state, origin);
     return;
   }
   if (data === "m:help") {
@@ -714,18 +809,68 @@ export default {
     }
 
     if (url.pathname === "/robots.txt" && request.method === "GET") {
-      return new Response(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /webhook\nDisallow: /setup\nSitemap: ${url.origin}/sitemap.xml\n`, {
+      const robots = [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        "Disallow: /webhook",
+        "Disallow: /setup",
+        "",
+        "User-agent: OAI-SearchBot",
+        "Allow: /",
+        "User-agent: PerplexityBot",
+        "Allow: /",
+        "User-agent: ClaudeBot",
+        "Allow: /",
+        "User-agent: GPTBot",
+        "Allow: /",
+        "",
+        `Sitemap: ${url.origin}/sitemap.xml`,
+        `# AI/LLM Summary: ${url.origin}/llms.txt`,
+        "",
+      ].join("\n");
+      return new Response(robots, {
         status: 200,
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
       });
     }
 
     if (url.pathname === "/sitemap.xml" && request.method === "GET") {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${url.origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n`;
+      const xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        `  <url><loc>${url.origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
+        `  <url><loc>${url.origin}/llms.txt</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
+        "</urlset>",
+        "",
+      ].join("\n");
       return new Response(xml, {
         status: 200,
         headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
       });
+    }
+
+    if (url.pathname === "/llms.txt" && request.method === "GET") {
+      return new Response(renderLlmsTxt(env, url.origin), {
+        status: 200,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+      });
+    }
+
+    if ((url.pathname === "/demo.mp4" || url.pathname === "/og-preview.png") && (request.method === "GET" || request.method === "HEAD")) {
+      const repoPath = (env.GITHUB_REPO || "duykhoa1125/hell-artifact-notification").trim();
+      const ref = (env.GITHUB_REF || "main").trim();
+      const isVideo = url.pathname === "/demo.mp4";
+      const rawUrl = `https://raw.githubusercontent.com/${repoPath}/${ref}/docs${url.pathname}`;
+      const upstream = await fetch(rawUrl, { cf: { cacheTtl: 86400, cacheEverything: true } });
+      if (!upstream.ok) return new Response("Not Found", { status: 404 });
+      const headers = new Headers();
+      headers.set("Content-Type", isVideo ? "video/mp4" : "image/png");
+      headers.set("Cache-Control", "public, max-age=86400");
+      headers.set("Accept-Ranges", "bytes");
+      const cl = upstream.headers.get("content-length");
+      if (cl) headers.set("Content-Length", cl);
+      return new Response(request.method === "HEAD" ? null : upstream.body, { status: 200, headers });
     }
 
     if (url.pathname === "/sprite.webp" && request.method === "GET") {

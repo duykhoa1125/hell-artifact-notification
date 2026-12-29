@@ -1,13 +1,21 @@
-# Lords Mobile Hell Event Notifier
+# Lords Mobile Hell Event Notifier (Hell Composer)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-6d44d8.svg)](LICENSE)
+[![Open on Telegram](https://img.shields.io/badge/Telegram-%40hell__artifact__notification__bot-26A5E4?logo=telegram&logoColor=white)](https://t.me/hell_artifact_notification_bot)
+[![Live Landing Page](https://img.shields.io/badge/Live%20Demo-Landing%20Page-5b33d6)](https://hell-artifact-scheduler.duykhoa1125.workers.dev/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-101014.svg)](LICENSE)
 
-A zero-cost, serverless, multi-user **Lords Mobile `#Hell` Event** alert bot and visual Telegram Mini App sourced from the public Telegram preview at [t.me/s/LMEvents](https://t.me/s/LMEvents).
+> **Use it now (free, 10 seconds, zero coding):**
+> 👉 **Telegram Bot:** [https://t.me/hell_artifact_notification_bot](https://t.me/hell_artifact_notification_bot)
+> 👉 **Interactive Website & 10s Video Guide:** [https://hell-artifact-scheduler.duykhoa1125.workers.dev/](https://hell-artifact-scheduler.duykhoa1125.workers.dev/)
 
-- **For players (zero coding):** Open the Telegram bot → press **Start** → tap **Filters** → pick exact game icons (Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, Monster Chests) in **English** or **Vietnamese**.
-- **For developers:** Runs 100% on free tiers (**GitHub Actions + OpenCV** for a single shared scan per event, **Cloudflare Workers + D1 SQLite** for multi-user storage & fast fan-out broadcasts, plus a built-in SEO Landing Page).
+![Hell Composer — Lords Mobile Hell Event Visual Mini App](docs/og-preview.png)
 
-> **Disclaimer & Attribution:** This is an unofficial open-source community tool and is not affiliated with or endorsed by IGG or Lords Mobile. All Hell Event data is sourced from and credited to the public channel [t.me/LMEvents](https://t.me/LMEvents).
+A zero-cost, serverless, multi-user **Lords Mobile `#Hell` Event** alert bot and visual **Telegram Mini App** — built as a cross-platform (iOS, Android, Desktop) open-source alternative to retired trackers like HephBot and Android-only Hell Notification APKs, sourced from [t.me/s/LMEvents](https://t.me/s/LMEvents).
+
+- **For players (zero coding):** Open [@hell_artifact_notification_bot](https://t.me/hell_artifact_notification_bot) → press **Start** → tap **Filters** → pick exact game icons (Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, Monster Chests) in **English** or **Vietnamese**. ([Watch 10s walkthrough video](https://hell-artifact-scheduler.duykhoa1125.workers.dev/demo.mp4))
+- **For developers:** Runs 100% on free tiers (**GitHub Actions + OpenCV** for a single shared scan per event, **Cloudflare Workers + D1 SQLite** for multi-user storage & fast fan-out broadcasts, plus a built-in SEO/AI-optimized Landing Page with `/llms.txt`).
+
+> **Disclaimer & Attribution:** This is an unofficial open-source community tool and is not affiliated with or endorsed by IGG or Lords Mobile. It never asks for your game login and never interacts with the game client. All Hell Event data is sourced from and credited to the public channel [t.me/LMEvents](https://t.me/LMEvents).
 
 ---
 
@@ -74,13 +82,16 @@ Cloudflare Worker (Cron */15m + Webhook + Mini App)
 │   ├── landing.js                  # Bilingual SEO Landing Page served at GET /
 │   └── sprite.js                   # Auto-generated 41 KB WebP sprite sheet module
 ├── docs/
-│   └── index.html                  # Standalone static Landing Page for Cloudflare Pages / GitHub Pages
+│   ├── index.html                  # Standalone static Landing Page for Cloudflare Pages / GitHub Pages
+│   ├── demo.mp4                    # Lightweight 10s visual walkthrough video (167 KB H.264)
+│   └── og-preview.png              # 1200x630 OpenGraph social preview card
 ├── LICENSE                         # MIT License
 ├── templates/
 │   ├── tasks/                      # 7 normalized 80x36 task banner templates
 │   └── rewards/                    # 26 normalized 53x53 reward icon templates
 ├── scripts/
 │   ├── build_sprite.py             # Regenerates cloudflare/sprite.js from templates/
+│   ├── build_media.py              # Regenerates docs/demo.mp4 and docs/og-preview.png
 │   └── setup-webhook.ps1           # One-line PowerShell helper to register Telegram webhook
 ├── tests/
 │   ├── test_bot.py                 # Unit tests (vision, unknown icons, rules, i18n, Gist store)

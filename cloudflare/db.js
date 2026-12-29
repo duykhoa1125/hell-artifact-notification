@@ -193,21 +193,107 @@ export async function markUserInactive(env, chatId) {
     .run();
 }
 
-export async function getPublicStats(env) {
+export async function getAdminStats(env) {
   if (!isMultiUserEnabled(env)) {
-    return { users: 1, rules: 1, broadcasts: 0, mode: "single-user" };
+    const st = await gistLoad(env);
+    return {
+      mode: "single-user",
+      users: { total: 1, active: 1, paused: st.paused ? 1 : 0, blocked: 0, new_24h: 0, new_7d: 0, vi: st.lang === "en" ? 0 : 1, en: st.lang === "en" ? 1 : 0 },
+      rules: { total: st.rules.length, enabled: st.rules.filter((r) => r.enabled).length },
+      broadcasts: { total: 0, total_sent: 0, recent: [] },
+      top_filters: st.rules.map((r) => ({ expr: r.expr, count: 1 })),
+      recent_users: [],
+      unknown_count: (st.seen_unknown_hashes || []).length,
+    };
   }
   await ensureD1Schema(env.DB);
-  const [u, r, b] = await env.DB.batch([
-    env.DB.prepare("SELECT COUNT(*) AS c FROM users WHERE active = 1"),
-    env.DB.prepare("SELECT COUNT(*) AS c FROM rules WHERE enabled = 1"),
-    env.DB.prepare("SELECT COUNT(*) AS c FROM broadcasts"),
+  const now = Math.floor(Date.now() / 1000);
+  const dayAgo = now - 86400;
+  const weekAgo = now - 7 * 86400;
+
+  const [userAgg, ruleAgg, bcAgg, topFilters, recentBc, recentUsers, unkAgg] = await env.DB.batch([
+    env.DB.prepare(`SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END) AS active,
+      SUM(CASE WHEN active = 1 AND paused = 1 THEN 1 ELSE 0 END) AS paused,
+      SUM(CASE WHEN active = 0 THEN 1 ELSE 0 END) AS blocked,
+      SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_24h,
+      SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_7d,
+      SUM(CASE WHEN active = 1 AND lang = 'vi' THEN 1 ELSE 0 END) AS vi,
+      SUM(CASE WHEN active = 1 AND lang = 'en' THEN 1 ELSE 0 END) AS en
+      FROM users`).bind(dayAgo, weekAgo),
+    env.DB.prepare(`SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled
+      FROM rules`),
+    env.DB.prepare(`SELECT
+      COUNT(*) AS total,
+      COALESCE(SUM(sent_count), 0) AS total_sent
+      FROM broadcasts`),
+    env.DB.prepare(`SELECT expr, COUNT(*) AS count
+      FROM rules
+      WHERE enabled = 1
+      GROUP BY expr
+      ORDER BY count DESC, expr ASC
+      LIMIT 8`),
+    env.DB.prepare(`SELECT post_id, tasks_json, rewards_json, matched_count, sent_count, created_at
+      FROM broadcasts
+      ORDER BY post_id DESC
+      LIMIT 10`),
+    env.DB.prepare(`SELECT u.chat_id, u.username, u.lang, u.paused, u.active, u.created_at,
+      (SELECT COUNT(*) FROM rules r WHERE r.chat_id = u.chat_id AND r.enabled = 1) AS rule_count
+      FROM users u
+      ORDER BY u.created_at DESC
+      LIMIT 10`),
+    env.DB.prepare(`SELECT COUNT(*) AS count FROM unknown_hashes`),
   ]);
+
+  const u = userAgg.results?.[0] || {};
+  const r = ruleAgg.results?.[0] || {};
+  const b = bcAgg.results?.[0] || {};
+
   return {
-    users: Number(u.results?.[0]?.c || 0),
-    rules: Number(r.results?.[0]?.c || 0),
-    broadcasts: Number(b.results?.[0]?.c || 0),
     mode: "multi-user-d1",
+    users: {
+      total: Number(u.total || 0),
+      active: Number(u.active || 0),
+      paused: Number(u.paused || 0),
+      blocked: Number(u.blocked || 0),
+      new_24h: Number(u.new_24h || 0),
+      new_7d: Number(u.new_7d || 0),
+      vi: Number(u.vi || 0),
+      en: Number(u.en || 0),
+    },
+    rules: {
+      total: Number(r.total || 0),
+      enabled: Number(r.enabled || 0),
+    },
+    broadcasts: {
+      total: Number(b.total || 0),
+      total_sent: Number(b.total_sent || 0),
+      recent: (recentBc.results || []).map((row) => ({
+        post_id: Number(row.post_id),
+        tasks: JSON.parse(row.tasks_json || "[]"),
+        rewards: JSON.parse(row.rewards_json || "[]"),
+        matched_count: Number(row.matched_count || 0),
+        sent_count: Number(row.sent_count || 0),
+        created_at: Number(row.created_at || 0),
+      })),
+    },
+    top_filters: (topFilters.results || []).map((row) => ({
+      expr: row.expr,
+      count: Number(row.count || 0),
+    })),
+    recent_users: (recentUsers.results || []).map((row) => ({
+      chat_id: String(row.chat_id),
+      username: row.username || "",
+      lang: row.lang || "vi",
+      paused: Boolean(row.paused),
+      active: Boolean(row.active),
+      rule_count: Number(row.rule_count || 0),
+      created_at: Number(row.created_at || 0),
+    })),
+    unknown_count: Number(unkAgg.results?.[0]?.count || 0),
   };
 }
 

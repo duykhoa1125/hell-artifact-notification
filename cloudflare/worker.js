@@ -4,11 +4,12 @@
  *   - GET  /robots.txt     : Search engine crawler rules
  *   - GET  /sitemap.xml    : XML sitemap
  *   - GET  /sprite.webp    : Immutable edge-cached WebP sprite (all 33 game icons)
- *   - GET  /app            : Responsive bilingual (VI/EN) Telegram Mini App
- *   - GET  /api/stats      : Public aggregate counts (active users / rules / broadcasts)
- *   - GET  /api/state      : HMAC-SHA256 authenticated user state (D1 multi-user or Gist fallback)
- *   - POST /api/action     : HMAC-SHA256 authenticated user rule/lang mutation
- *   - POST /api/broadcast  : Single-scan -> multi-user fan-out called by GitHub Actions
+ *   - GET  /app               : Responsive bilingual (VI/EN) Telegram Mini App
+ *   - GET  /api/state         : HMAC-SHA256 authenticated user state (D1 multi-user or Gist fallback)
+ *   - GET  /api/admin/stats   : Strictly admin-only analytics (403 for all other users)
+ *   - POST /api/action        : HMAC-SHA256 authenticated user rule/lang mutation
+ *   - POST /api/broadcast     : Single-scan -> multi-user target matching / fan-out called by GitHub Actions
+ *   - POST /api/broadcast-done: Records broadcast stats & prunes 403 blocked users after Actions fan-out
  *   - POST /webhook        : Instant Telegram Bot webhook (multi-user slash commands & callbacks)
  *   - POST /setup          : Secret-protected one-time Telegram webhook & global Mini App menu setup
  *   - scheduled()          : Triggers GitHub Actions workflow_dispatch (mode=live)
@@ -26,7 +27,7 @@ import {
   PRESETS,
 } from "./catalog.js";
 import {
-  getPublicStats,
+  getAdminStats,
   hasBroadcastedPost,
   isMultiUserEnabled,
   listAllActiveUserRules,
@@ -478,6 +479,39 @@ async function handleTextCommand(env, msg, origin) {
   const state = await loadUserState(env, chatId, detectInitialLang(msg.from), msg.from?.username || "");
   const en = state.lang === "en";
 
+  if (cmd === "/admin" && isAdmin(env, chatId)) {
+    const s = await getAdminStats(env);
+    const lines = [
+      "<b>ADMIN STATS</b> (" + escHtml(s.mode) + ")",
+      "━━━━━━━━━━━━━━━━━━━━",
+      `<b>Users:</b> ${s.users.active} active / ${s.users.total} total (paused: ${s.users.paused}, blocked: ${s.users.blocked})`,
+      `<b>Growth:</b> +${s.users.new_24h} (24h) · +${s.users.new_7d} (7d)`,
+      `<b>Language:</b> VI ${s.users.vi} · EN ${s.users.en}`,
+      `<b>Rules:</b> ${s.rules.enabled} enabled / ${s.rules.total} total`,
+      `<b>Broadcasts:</b> ${s.broadcasts.total} events · ${s.broadcasts.total_sent} alerts sent`,
+      `<b>Unknown icons seen:</b> ${s.unknown_count}`,
+    ];
+    if (s.top_filters.length) {
+      lines.push("", "<b>Top filters:</b>");
+      for (const f of s.top_filters.slice(0, 5)) {
+        lines.push(`• <code>${escHtml(f.expr)}</code> (${f.count})`);
+      }
+    }
+    if (s.broadcasts.recent.length) {
+      lines.push("", "<b>Recent broadcasts:</b>");
+      for (const b of s.broadcasts.recent.slice(0, 5)) {
+        lines.push(`• #${b.post_id}: sent ${b.sent_count}/${b.matched_count}`);
+      }
+    }
+    await tgCall(env, "sendMessage", {
+      chat_id: chatId,
+      text: lines.join("\n"),
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+    });
+    return;
+  }
+
   if (cmd === "/menu" || cmd === "/start" || cmd === "/filters" || cmd === "/list" || cmd === "/status" || cmd === "/catalog") {
     await tgSendView(env, chatId, renderHomeView(state, origin));
     return;
@@ -714,16 +748,24 @@ export default {
       });
     }
 
-    if (url.pathname === "/api/stats" && request.method === "GET") {
-      const stats = await getPublicStats(env);
-      return Response.json({ ok: true, ...stats }, { headers: { "Cache-Control": "public, max-age=60" } });
-    }
-
     if (url.pathname === "/api/state" && request.method === "GET") {
       const auth = await verifyWebAppInitData(request.headers.get("X-Telegram-Init-Data"), env);
       if (!auth.ok) return Response.json({ ok: false, error: auth.reason }, { status: 403 });
       const state = await loadUserState(env, auth.user.id, detectInitialLang(auth.user), auth.user.username || "");
-      return Response.json({ ok: true, state }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json(
+        { ok: true, state, is_admin: isAdmin(env, auth.user.id) },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    // Strictly admin-only analytics endpoint (hidden & 403 for all other users)
+    if (url.pathname === "/api/admin/stats" && request.method === "GET") {
+      const auth = await verifyWebAppInitData(request.headers.get("X-Telegram-Init-Data"), env);
+      if (!auth.ok || !isAdmin(env, auth.user.id)) {
+        return Response.json({ ok: false, error: "Forbidden" }, { status: 403 });
+      }
+      const stats = await getAdminStats(env);
+      return Response.json({ ok: true, stats }, { headers: { "Cache-Control": "no-store" } });
     }
 
     if (url.pathname === "/api/action" && request.method === "POST") {

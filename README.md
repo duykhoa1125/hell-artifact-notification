@@ -149,9 +149,10 @@ Copy `.env.example` to `.env` (gitignored), fill in `WORKER_URL` and `WEBHOOK_SE
 This registers the webhook, command suggestions, and sets the global **Filters** Mini App menu button for all users.
 
 ### 6. Landing Page & SEO
-- Your Cloudflare Worker automatically serves the bilingual EN/VI SEO Landing Page at **`GET /`** along with `/robots.txt`, `/sitemap.xml`, and `/api/stats`.
+- Your Cloudflare Worker automatically serves the bilingual EN/VI SEO Landing Page at **`GET /`** along with `/robots.txt` and `/sitemap.xml`.
 - For a custom domain on **Cloudflare Pages** (or GitHub Pages), deploy the static `docs/` directory directly (`docs/index.html`, zero build step).
 - Recommended GitHub repository topics: `lords-mobile`, `telegram-bot`, `telegram-mini-app`, `cloudflare-workers`, `cloudflare-d1`, `opencv`, `hell-event`, `python`.
+- **Private Admin Analytics:** Only the owner matching `TELEGRAM_CHAT_ID` can view live usage statistics via `/admin` in Telegram chat or the hidden **Admin** tab inside the Mini App (`/api/admin/stats` returns `403 Forbidden` to all other users).
 
 ---
 
@@ -167,6 +168,7 @@ This registers the webhook, command suggestions, and sets the global **Filters**
 | `/del <id>` | Delete a rule by ID |
 | `/on <id>` / `/off <id>` | Enable or disable a specific rule |
 | `/reset` | Restore default filter (`artifact`) |
+| `/admin` *(owner only)* | View private user, growth, language, top-filter, and broadcast analytics |
 | `/help` | Show quick usage guide |
 
 **Filter expression operators:**

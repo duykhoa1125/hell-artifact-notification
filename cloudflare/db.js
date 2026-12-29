@@ -321,31 +321,34 @@ export async function listAllActiveUserRules(env) {
     }];
   }
   await ensureD1Schema(env.DB);
-  const usersRes = await env.DB
-    .prepare("SELECT chat_id, lang FROM users WHERE active = 1 AND paused = 0")
-    .all();
+  const ownerId = String(env.TELEGRAM_CHAT_ID || "").trim();
+  if (!ownerId) return [];
+
+  // Personal-use mode: only ever evaluate and notify the configured owner TELEGRAM_CHAT_ID
+  const userRow = await env.DB
+    .prepare("SELECT chat_id, lang FROM users WHERE chat_id = ? AND active = 1 AND paused = 0")
+    .bind(ownerId)
+    .first();
+  if (!userRow) return [];
+
   const rulesRes = await env.DB
-    .prepare("SELECT chat_id, rule_no, expr, include_json, exclude_json FROM rules WHERE enabled = 1")
+    .prepare("SELECT rule_no, expr, include_json, exclude_json FROM rules WHERE chat_id = ? AND enabled = 1 ORDER BY rule_no ASC")
+    .bind(ownerId)
     .all();
 
-  const rulesByChat = new Map();
-  for (const r of rulesRes.results || []) {
-    const cid = String(r.chat_id);
-    if (!rulesByChat.has(cid)) rulesByChat.set(cid, []);
-    rulesByChat.get(cid).push({
-      id: Number(r.rule_no),
-      expr: r.expr,
-      include: JSON.parse(r.include_json),
-      exclude: JSON.parse(r.exclude_json),
-      enabled: true,
-    });
-  }
-
-  return (usersRes.results || []).map((u) => ({
-    chat_id: String(u.chat_id),
-    lang: normalizeLang(u.lang),
-    rules: rulesByChat.get(String(u.chat_id)) || [],
+  const rules = (rulesRes.results || []).map((r) => ({
+    id: Number(r.rule_no),
+    expr: r.expr,
+    include: JSON.parse(r.include_json),
+    exclude: JSON.parse(r.exclude_json),
+    enabled: true,
   }));
+
+  return [{
+    chat_id: ownerId,
+    lang: normalizeLang(userRow.lang),
+    rules,
+  }];
 }
 
 export async function recordBroadcast(env, postId, tasks, rewards, matchedCount, sentCount) {

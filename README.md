@@ -1,21 +1,17 @@
-# Lords Mobile Hell Event Notifier (Hell Composer)
+# Lords Mobile Hell Event Notifier (Self-Hosted)
 
-[![Open on Telegram](https://img.shields.io/badge/Telegram-%40hell__artifact__notification__bot-26A5E4?logo=telegram&logoColor=white)](https://t.me/hell_artifact_notification_bot)
-[![Live Landing Page](https://img.shields.io/badge/Live%20Demo-Landing%20Page-5b33d6)](https://hell-artifact-scheduler.duykhoa1125.workers.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-101014.svg)](LICENSE)
 
-> **Use it now (free, 10 seconds, zero coding):**
-> 👉 **Telegram Bot:** [https://t.me/hell_artifact_notification_bot](https://t.me/hell_artifact_notification_bot)
-> 👉 **Interactive Website & 10s Video Guide:** [https://hell-artifact-scheduler.duykhoa1125.workers.dev/](https://hell-artifact-scheduler.duykhoa1125.workers.dev/)
+![Hell Composer — Self-Hosted Lords Mobile Hell Event Visual Mini App](docs/og-preview.png)
 
-![Hell Composer — Lords Mobile Hell Event Visual Mini App](docs/og-preview.png)
+A zero-cost, serverless, **self-hosted personal** **Lords Mobile `#Hell` Event** alert bot and visual **Telegram Mini App** sourced from [t.me/s/LMEvents](https://t.me/s/LMEvents).
 
-A zero-cost, serverless, multi-user **Lords Mobile `#Hell` Event** alert bot and visual **Telegram Mini App** — built as a cross-platform (iOS, Android, Desktop) open-source alternative to retired trackers like HephBot and Android-only Hell Notification APKs, sourced from [t.me/s/LMEvents](https://t.me/s/LMEvents).
+> **Self-Hosted Personal Bot:** There is no public shared bot instance. If you want to use it, **fork or clone this repository** and follow the [Setup Guide](#setup-guide) below to run your own private bot for free on GitHub Actions + Cloudflare Workers (strictly locked to your own `TELEGRAM_CHAT_ID`).
 
-- **For players (zero coding):** Open [@hell_artifact_notification_bot](https://t.me/hell_artifact_notification_bot) → press **Start** → tap **Filters** → pick exact game icons (Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, Monster Chests) in **English** or **Vietnamese**. ([Watch 10s walkthrough video](https://hell-artifact-scheduler.duykhoa1125.workers.dev/demo.mp4))
-- **For developers:** Runs 100% on free tiers (**GitHub Actions + OpenCV** for a single shared scan per event, **Cloudflare Workers + D1 SQLite** for multi-user storage & fast fan-out broadcasts, plus a built-in SEO/AI-optimized Landing Page with `/llms.txt`).
+- **Visual Telegram Mini App (`EN` / `VI`):** Tap real in-game icons (Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, and 13 Monster Chests) with include/exclude rules and a built-in 10s video guide ([`docs/demo.mp4`](docs/demo.mp4)).
+- **100% Free Personal Stack:** Runs on your own free **GitHub Actions** (OpenCV vision scan) + **Cloudflare Workers** (instant webhook & 60 FPS edge Mini App) + **Secret GitHub Gist** (or optional **Cloudflare D1**).
 
-> **Disclaimer & Attribution:** This is an unofficial open-source community tool and is not affiliated with or endorsed by IGG or Lords Mobile. It never asks for your game login and never interacts with the game client. All Hell Event data is sourced from and credited to the public channel [t.me/LMEvents](https://t.me/LMEvents).
+> **Disclaimer & Attribution:** This is an unofficial open-source personal utility and is not affiliated with or endorsed by IGG or Lords Mobile. It never asks for your game login and never interacts with the game client. Event announcements are sourced from and credited to [t.me/LMEvents](https://t.me/LMEvents).
 
 ---
 
@@ -128,42 +124,35 @@ Keep the repository **Public** (for unlimited free GitHub Actions minutes on `ub
 | `GIST_ID` | Secret Gist ID storing `hell_bot_state.json` |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account ID (for auto-deploy) |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token using the *Edit Cloudflare Workers* template |
-| `WORKER_URL` *(multi-user)* | Your Worker HTTPS URL (e.g. `https://hell-artifact-scheduler.<subd>.workers.dev`) |
-| `BROADCAST_SECRET` *(multi-user)* | Same value as `WEBHOOK_SECRET` on Cloudflare Worker |
+| `WORKER_URL` *(optional, if using D1)* | Your Worker HTTPS URL (e.g. `https://<your-worker>.<subdomain>.workers.dev`) |
+| `BROADCAST_SECRET` *(optional, if using D1)* | Same value as `WEBHOOK_SECRET` on Cloudflare Worker |
 
-### 4. Configure Cloudflare Worker & Multi-User D1 Database
-1. In **Cloudflare Dashboard → Storage & Databases → D1 SQLite → Create database**, create a free database named `hell-bot-db` and copy its **`database_id`**.
-2. Uncomment the `[[d1_databases]]` block in `wrangler.toml` and paste your `database_id` (tables auto-create on first request).
-3. In **Workers & Pages → `hell-artifact-scheduler` → Settings → Variables and Secrets**, add:
+### 4. Configure Cloudflare Worker (Personal Single-Owner Mode)
+The Worker is **strictly locked to your `TELEGRAM_CHAT_ID`** on `/webhook`, `/api/state`, `/api/action`, and notifications — anyone else messaging your bot is ignored.
+
+1. *(Optional)* If you prefer **Cloudflare D1** over Secret Gist, create a free D1 database in Cloudflare Dashboard and put your own `database_id` in `wrangler.toml` (or remove the `[[d1_databases]]` block to use Secret Gist only).
+2. In **Workers & Pages → Settings → Variables and Secrets**, add:
 
 | Name | Recommended Type | Value |
 | --- | --- | --- |
 | `GH_TOKEN` (or `GITHUB_TOKEN`) | Secret | GitHub PAT with *Actions: Read & Write* (to trigger `workflow_dispatch`) |
-| `GITHUB_REPO` | Variable | `<owner>/<repo>` (e.g. `duykhoa1125/hell-artifact-notification`) |
-| `GIST_TOKEN` *(optional fallback)* | Secret | GitHub PAT with `gist` scope (only needed if D1 is not attached) |
-| `GIST_ID` *(optional fallback)* | Variable | Secret Gist ID |
-| `TELEGRAM_BOT_TOKEN` | Secret | Telegram Bot API token |
-| `TELEGRAM_CHAT_ID` | Variable | Admin Telegram numeric chat ID (receives unknown-icon alerts & runs live test) |
+| `GITHUB_REPO` | Variable | `<your-username>/<your-repo>` |
+| `GIST_TOKEN` *(when using Gist)* | Secret | GitHub PAT with `gist` scope |
+| `GIST_ID` *(when using Gist)* | Variable | Secret Gist ID |
+| `TELEGRAM_BOT_TOKEN` | Secret | Your Telegram Bot API token |
+| `TELEGRAM_CHAT_ID` | Variable | Your numeric Telegram user ID (strictly only this user can access the bot) |
 | `WEBHOOK_SECRET` | Secret | Random 24–32 character alphanumeric string |
-| `BOT_USERNAME` *(optional)* | Variable | Public bot username without `@` (used for Share & Landing Page links) |
-| `DONATE_URL` *(optional)* | Variable | Voluntary support link (e.g. Buy Me a Coffee / Ko-fi); hidden if unset |
 
 Run the **`Deploy Cloudflare Worker`** workflow once from GitHub Actions (subsequent pushes to `cloudflare/` or `wrangler.toml` deploy automatically).
 
-### 5. Register the Telegram Webhook & Global Mini App Button
+### 5. Register the Telegram Webhook & Owner Mini App Button
 Copy `.env.example` to `.env` (gitignored), fill in `WORKER_URL` and `WEBHOOK_SECRET`, then run:
 
 ```powershell
 .\scripts\setup-webhook.ps1
 ```
 
-This registers the webhook, command suggestions, and sets the global **Filters** Mini App menu button for all users.
-
-### 6. Landing Page & SEO
-- Your Cloudflare Worker automatically serves the bilingual EN/VI SEO Landing Page at **`GET /`** along with `/robots.txt` and `/sitemap.xml`.
-- For a custom domain on **Cloudflare Pages** (or GitHub Pages), deploy the static `docs/` directory directly (`docs/index.html`, zero build step).
-- Recommended GitHub repository topics: `lords-mobile`, `telegram-bot`, `telegram-mini-app`, `cloudflare-workers`, `cloudflare-d1`, `opencv`, `hell-event`, `python`.
-- **Private Admin Analytics:** Only the owner matching `TELEGRAM_CHAT_ID` can view live usage statistics via `/admin` in Telegram chat or the hidden **Admin** tab inside the Mini App (`/api/admin/stats` returns `403 Forbidden` to all other users).
+This registers the webhook, command suggestions, and attaches the **Filters** Mini App menu button exclusively to your own Telegram chat (`TELEGRAM_CHAT_ID`).
 
 ---
 

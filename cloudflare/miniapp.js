@@ -9,16 +9,14 @@ import { SPRITE_H, SPRITE_VERSION, SPRITE_W } from "./sprite.js";
 
 let _CACHED_HTML = null;
 
-export function renderMiniAppHtml(env = {}) {
-  const botUsername = String(env.BOT_USERNAME || "hell_artifact_notification_bot").trim().replace(/^@/, "");
-  if (_CACHED_HTML && _CACHED_HTML.key === botUsername) return _CACHED_HTML.html;
+export function renderMiniAppHtml() {
+  if (_CACHED_HTML) return _CACHED_HTML;
 
   const spriteUrl = `/sprite.webp?v=${SPRITE_VERSION}`;
   const bootCatalog = {
     tasks: TASKS.map((t) => ({ idx: t.idx, code: t.code, vi: t.vi, en: t.en })),
     rewards: REWARDS.map((r) => ({ idx: r.idx, code: r.code, vi: r.vi, en: r.en, group: r.group })),
     presets: PRESETS,
-    botUsername,
   };
 
   const taskBgW = ((SPRITE_W / 80) * 100).toFixed(4);
@@ -558,7 +556,6 @@ export function renderMiniAppHtml(env = {}) {
         <button id="tabBuild" class="nav-tab active" onclick="switchTab('build')"></button>
         <button id="tabList" class="nav-tab" onclick="switchTab('list')"></button>
         <button id="tabPresets" class="nav-tab" onclick="switchTab('presets')"></button>
-        <button id="tabAdmin" class="nav-tab hidden" onclick="switchTab('admin')">Admin</button>
       </div>
     </div>
 
@@ -607,12 +604,8 @@ export function renderMiniAppHtml(env = {}) {
           <div class="big-num"><b id="activeRatio">0</b> <span id="totalRatio"></span></div>
           <span id="lastPostInfo" class="muted-meta"></span>
         </div>
-        <div class="meter-bar" style="margin-bottom:14px">
+        <div class="meter-bar">
           <div id="segActive" class="meter-seg t" style="width:0%"></div>
-        </div>
-        <div class="share-line">
-          <span id="lblShareSub"></span>
-          <button id="btnShare" class="share-link" onclick="shareBot()"></button>
         </div>
       </div>
     </div>
@@ -623,16 +616,6 @@ export function renderMiniAppHtml(env = {}) {
           <span id="lblPresets" class="section-title"></span>
         </div>
         <div id="presetList" class="flat-list"></div>
-      </div>
-    </div>
-
-    <div id="viewAdmin" class="hidden">
-      <div class="section">
-        <div class="section-head">
-          <span class="section-title" id="lblAdminOverview"></span>
-          <button class="text-btn" onclick="loadAdminStats(true)" id="btnAdminRefresh"></button>
-        </div>
-        <div id="adminBody" class="empty-note">...</div>
       </div>
     </div>
   </div>
@@ -770,8 +753,6 @@ if (tg) {
 
 let LANG = "vi";
 let STATE = null;
-let IS_ADMIN = false;
-let ADMIN_STATS = null;
 let TASK_MODE = "inc";
 let DRAFT = { incTasks: new Set(), excTasks: new Set(), incRewards: new Set() };
 let CURRENT_TAB = new URLSearchParams(location.search).get("tab") === "list" ? "list" : "build";
@@ -888,11 +869,6 @@ function applyLanguage() {
   document.getElementById("btnReset").textContent = t("reset");
   document.getElementById("lblPresets").textContent = t("presetsHead");
   document.getElementById("btnClear").textContent = t("clearBtn");
-  document.getElementById("lblShareSub").textContent = t("shareSub");
-  document.getElementById("btnShare").textContent = t("shareBtn");
-  document.getElementById("lblAdminOverview").textContent = t("adminOverview");
-  document.getElementById("btnAdminRefresh").textContent = t("adminRefresh");
-  if (ADMIN_STATS) renderAdminStats();
 
   const loadingBox = document.getElementById("loadingBox");
   if (loadingBox) loadingBox.textContent = t("loading");
@@ -980,76 +956,11 @@ function switchTab(tab) {
   document.getElementById("tabBuild").classList.toggle("active", tab === "build");
   document.getElementById("tabList").classList.toggle("active", tab === "list");
   document.getElementById("tabPresets").classList.toggle("active", tab === "presets");
-  document.getElementById("tabAdmin").classList.toggle("active", tab === "admin");
   document.getElementById("viewBuild").classList.toggle("hidden", tab !== "build");
   document.getElementById("viewList").classList.toggle("hidden", tab !== "list");
   document.getElementById("viewPresets").classList.toggle("hidden", tab !== "presets");
-  document.getElementById("viewAdmin").classList.toggle("hidden", tab !== "admin");
   document.getElementById("bottomBar").classList.toggle("hidden", tab !== "build");
-  if (tab === "admin" && IS_ADMIN && !ADMIN_STATS) loadAdminStats(false);
   haptic("selection");
-}
-
-function fmtAgo(ts) {
-  if (!ts) return "—";
-  const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
-  if (diff < 60) return diff + "s";
-  if (diff < 3600) return Math.floor(diff / 60) + "m";
-  if (diff < 86400) return Math.floor(diff / 3600) + "h";
-  return Math.floor(diff / 86400) + "d";
-}
-
-function renderAdminStats() {
-  const s = ADMIN_STATS;
-  const el = document.getElementById("adminBody");
-  if (!s) return;
-  const langTot = Math.max(1, s.users.vi + s.users.en);
-  const viPct = Math.round((s.users.vi / langTot) * 100);
-  const enPct = 100 - viPct;
-
-  const topHtml = s.top_filters.length
-    ? s.top_filters.map((f) => '<div class="stat-row"><span class="stat-code">' + esc(f.expr) + '</span><span class="stat-num">' + Number(f.count || 0) + '</span></div>').join("")
-    : '<div class="muted-meta">—</div>';
-
-  const bcHtml = s.broadcasts.recent.length
-    ? s.broadcasts.recent.map((b) => '<div class="stat-row"><span class="stat-code">#' + Number(b.post_id || 0) + ' · ' + esc((b.tasks || []).join("+") || "hell") + '</span><span class="stat-num">' + Number(b.sent_count || 0) + '/' + Number(b.matched_count || 0) + ' · ' + fmtAgo(b.created_at) + '</span></div>').join("")
-    : '<div class="muted-meta">—</div>';
-
-  const userHtml = s.recent_users.length
-    ? s.recent_users.map((u) => {
-        const who = u.username ? ("@" + u.username) : ("#" + u.chat_id);
-        const flag = !u.active ? (" · " + t("adminBlocked")) : u.paused ? (" · " + t("adminPaused")) : "";
-        return '<div class="stat-row"><span class="stat-code">' + esc(who) + ' (' + esc(String(u.lang || "en").toUpperCase()) + esc(flag) + ')</span><span class="stat-num">' + Number(u.rule_count || 0) + ' rule · ' + fmtAgo(u.created_at) + '</span></div>';
-      }).join("")
-    : '<div class="muted-meta">—</div>';
-
-  el.className = "";
-  el.innerHTML =
-    '<div class="kpi-grid">' +
-      '<div><div class="kpi-val">' + Number(s.users.active || 0) + ' <span style="font-size:15px;color:var(--muted)">/ ' + Number(s.users.total || 0) + '</span></div><div class="kpi-lbl">' + esc(t("adminActiveUsers")) + '</div><div class="kpi-sub">+' + Number(s.users.new_24h || 0) + ' (24h) · +' + Number(s.users.new_7d || 0) + ' (7d)</div></div>' +
-      '<div><div class="kpi-val">' + Number(s.rules.enabled || 0) + '</div><div class="kpi-lbl">' + esc(t("adminTotalRules")) + '</div><div class="kpi-sub">' + Number(s.users.blocked || 0) + ' ' + esc(t("adminBlocked")) + ' · ' + Number(s.users.paused || 0) + ' ' + esc(t("adminPaused")) + '</div></div>' +
-      '<div><div class="kpi-val">' + Number(s.broadcasts.total_sent || 0) + '</div><div class="kpi-lbl">' + esc(t("adminAlertsSent")) + '</div><div class="kpi-sub">' + Number(s.broadcasts.total || 0) + ' #Hell</div></div>' +
-      '<div><div class="kpi-val">' + Number(s.unknown_count || 0) + '</div><div class="kpi-lbl">' + esc(t("adminUnknowns")) + '</div><div class="kpi-sub">' + esc(s.mode) + '</div></div>' +
-    '</div>' +
-    '<div style="margin-bottom:16px">' +
-      '<div class="summary-row" style="margin-bottom:5px"><span class="muted-meta">' + esc(t("adminLangSplit")) + '</span><span class="muted-meta">VI ' + Number(s.users.vi || 0) + ' (' + viPct + '%) · EN ' + Number(s.users.en || 0) + ' (' + enPct + '%)</span></div>' +
-      '<div class="meter-bar"><div class="meter-seg t" style="width:' + viPct + '%"></div><div class="meter-seg r" style="width:' + enPct + '%"></div></div>' +
-    '</div>' +
-    '<div style="margin-bottom:16px"><div class="section-title" style="margin-bottom:6px">' + esc(t("adminTopFilters")) + '</div>' + topHtml + '</div>' +
-    '<div style="margin-bottom:16px"><div class="section-title" style="margin-bottom:6px">' + esc(t("adminRecentBc")) + '</div>' + bcHtml + '</div>' +
-    '<div><div class="section-title" style="margin-bottom:6px">' + esc(t("adminRecentUsers")) + '</div>' + userHtml + '</div>';
-}
-
-async function loadAdminStats(notify = false) {
-  if (!IS_ADMIN) return;
-  try {
-    const res = await api("/api/admin/stats");
-    ADMIN_STATS = res.stats;
-    renderAdminStats();
-    if (notify) showToast("OK");
-  } catch (err) {
-    document.getElementById("adminBody").textContent = t("errPrefix") + err.message;
-  }
 }
 
 function setTaskMode(mode) {
@@ -1212,12 +1123,6 @@ function runTest() {
   showToast(t("testingToast"));
   enqueueOptimistic(null, { type: "test_live" });
 }
-function shareBot() {
-  const botUrl = "https://t.me/" + CATALOG.botUsername;
-  const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(botUrl) + "&text=" + encodeURIComponent(t("shareText"));
-  if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
-  else window.open(shareUrl, "_blank", "noopener");
-}
 
 initStaticDom();
 applyLanguage();
@@ -1226,8 +1131,6 @@ switchTab(CURRENT_TAB);
 api("/api/state")
   .then((data) => {
     STATE = data.state;
-    IS_ADMIN = Boolean(data.is_admin);
-    document.getElementById("tabAdmin").classList.toggle("hidden", !IS_ADMIN);
     LANG = STATE.lang === "en" ? "en" : "vi";
     applyLanguage();
   })
@@ -1243,6 +1146,6 @@ api("/api/state")
 </script>
 </body>
 </html>`;
-  _CACHED_HTML = { key: botUsername, html };
+  _CACHED_HTML = html;
   return html;
 }

@@ -7,17 +7,15 @@
  */
 
 import { REWARDS, TASKS } from "./catalog.js";
-import { SPRITE_H, SPRITE_VERSION, SPRITE_W } from "./sprite.js";
+import { SPRITE_H, SPRITE_VERSION, SPRITE_W, SPRITE_WEBP_B64 } from "./sprite.js";
 
 export function renderLandingHtml(env = {}, origin = "") {
-  const botUsername = String(env.BOT_USERNAME || "hell_artifact_notification_bot").trim().replace(/^@/, "");
   const repoPath = String(env.GITHUB_REPO || "duykhoa1125/hell-artifact-notification").trim();
-  const baseOrigin = origin || "https://hell-artifact-scheduler.duykhoa1125.workers.dev";
-  const canonical = `${baseOrigin}/`;
-  const spriteUrl = origin ? `/sprite.webp?v=${SPRITE_VERSION}` : `${baseOrigin}/sprite.webp?v=${SPRITE_VERSION}`;
+  const repoUrl = `https://github.com/${repoPath}`;
+  const setupUrl = `${repoUrl}#setup-guide`;
+  const spriteUrl = origin ? `/sprite.webp?v=${SPRITE_VERSION}` : `data:image/webp;base64,${SPRITE_WEBP_B64}`;
   const demoUrl = origin ? "/demo.mp4" : "./demo.mp4";
-  const ogImageUrl = `${baseOrigin}/og-preview.png`;
-  const demoAbsUrl = `${baseOrigin}/demo.mp4`;
+  const ogImageUrl = origin ? `${origin}/og-preview.png` : `https://raw.githubusercontent.com/${repoPath}/main/docs/og-preview.png`;
 
   const taskBgW = ((SPRITE_W / 80) * 100).toFixed(4);
   const taskBgH = ((SPRITE_H / 36) * 100).toFixed(4);
@@ -57,89 +55,14 @@ export function renderLandingHtml(env = {}, origin = "") {
 
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "SoftwareApplication",
-        name: "Hell Composer — Lords Mobile Hell Event Alert Bot",
-        alternateName: ["Lords Mobile Hell Event Notifier", "Bot bao Hell Lords Mobile"],
-        applicationCategory: "GameApplication",
-        operatingSystem: "Telegram (iOS, Android, Web, Windows, macOS)",
-        isAccessibleForFree: true,
-        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        description:
-          "Free open-source Telegram bot and visual Mini App for Lords Mobile Hell Event alerts. Filter Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, and Monster Chests by real in-game icons — works on iPhone, Android, and PC with zero game login.",
-        url: canonical,
-        image: ogImageUrl,
-        sameAs: [
-          `https://t.me/${botUsername}`,
-          `https://github.com/${repoPath}`,
-        ],
-        featureList: [
-          "Visual Telegram Mini App with 33 real Lords Mobile game icons",
-          "Supports all 7 Hell Event tasks including 2-task and 3-task combos",
-          "Filters Watcher, Chaos Dragon, Brilliant Orb, Chaos Core, Artifact items, and 13 Monster Chests",
-          "Exclude unwanted tasks like Labyrinth or Monster Hunt",
-          "English and Vietnamese bilingual interface",
-          "Zero game login required — 100% safe for your Lords Mobile account",
-        ],
-      },
-      {
-        "@type": "HowTo",
-        name: "How to get Lords Mobile Hell Event notifications in Telegram",
-        totalTime: "PT10S",
-        step: [
-          { "@type": "HowToStep", name: "Open the Telegram Bot", text: `Open https://t.me/${botUsername} on iOS, Android, or Desktop and press Start.` },
-          { "@type": "HowToStep", name: "Pick icons in the Mini App", text: "Tap the Filters button, select any combination of tasks, Watcher/Chaos Dragon/Orb/Artifact rewards, or monster chests, and optionally exclude unwanted tasks." },
-          { "@type": "HowToStep", name: "Receive clean full-image alerts", text: "Whenever a matching #Hell event starts, the bot sends the full event card image with a direct button." },
-        ],
-      },
-      {
-        "@type": "VideoObject",
-        name: "Hell Composer — 10-second Lords Mobile Hell Event Bot Guide",
-        description: "Quick visual walkthrough showing how to tap game icons in the Telegram Mini App to set up custom Lords Mobile Hell Event alerts.",
-        thumbnailUrl: [ogImageUrl],
-        contentUrl: demoAbsUrl,
-        uploadDate: "2026-12-29",
-        duration: "PT12S",
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: [
-          {
-            "@type": "Question",
-            name: "What is the best free alternative to HephBot or Android Hell Notification apps for Lords Mobile?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: `Hell Composer (@${botUsername}) is a free, open-source Telegram bot and visual Mini App that replaces retired trackers like HephBot. Because it runs inside Telegram, it works on iPhone (iOS), Android, and PC without installing third-party APKs.`,
-            },
-          },
-          {
-            "@type": "Question",
-            name: "Is Hell Composer safe for my Lords Mobile account?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Yes. It never asks for your IGG ID, password, or game access, and does not interact with or automate the game client. It only reads public #Hell announcements and notifies you on Telegram.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "Can I filter specific Hell Event combinations like Watcher without Labyrinth or Artifact + Monster Chests?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Yes. Inside the visual Mini App you can combine any of the 7 task banners, 13 priority rewards (Watcher, Chaos Dragon, Brilliant Orb, Chaos Core, Artifact items, etc.), and 13 Monster Chests, and switch Tasks to Exclude to skip Labyrinth or Monster Hunt.",
-            },
-          },
-          {
-            "@type": "Question",
-            name: "Does it cost money or show ads?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "No. Hell Composer is 100% free, ad-free, and MIT open source on GitHub.",
-            },
-          },
-        ],
-      },
-    ],
+    "@type": "SoftwareSourceCode",
+    name: "Hell Composer — Self-Hosted Lords Mobile Hell Event Notifier",
+    codeRepository: repoUrl,
+    license: "https://opensource.org/licenses/MIT",
+    programmingLanguage: ["Python", "JavaScript"],
+    description:
+      "Open-source, self-hosted personal Telegram bot and visual Mini App for Lords Mobile Hell Event alerts. Clone and run for free on your own GitHub Actions and Cloudflare Worker.",
+    image: ogImageUrl,
   });
 
   return `<!DOCTYPE html>
@@ -147,23 +70,18 @@ export function renderLandingHtml(env = {}, origin = "") {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Hell Composer — Free Lords Mobile Hell Event Alert Bot (Telegram Mini App)</title>
-<meta name="description" content="Never miss Watcher, Chaos Dragon, Artifact, Chaos Core, or Monster Chest Hell Events in Lords Mobile. Free open-source HephBot alternative on Telegram for iOS, Android & PC — zero game login." />
-<meta name="keywords" content="Lords Mobile Hell Event tracker, Lords Mobile Watcher alert bot, HephBot alternative, Artifact Hell notification, Chaos Dragon alert, Telegram Mini App Lords Mobile, bot bao hell lords mobile, thong bao hell co vat" />
-<meta name="robots" content="index, follow, max-image-preview:large, max-video-preview:-1" />
-<link rel="canonical" href="${canonical}" />
-<link rel="alternate" type="text/plain" title="LLMs.txt" href="${baseOrigin}/llms.txt" />
+<title>Hell Composer — Self-Hosted Lords Mobile Hell Event Bot</title>
+<meta name="description" content="Open-source, self-hosted Telegram bot and visual Mini App for Lords Mobile Hell Event alerts (Watcher, Artifact, Chaos Dragon, Orbs, Monster Chests). Clone and deploy your own free personal instance." />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Hell Composer" />
-<meta property="og:title" content="Hell Composer — Free Lords Mobile Hell Event Alert Bot" />
-<meta property="og:description" content="Pick Watcher, Artifact, Chaos Dragon, Brilliant Orb, or Monster Chests by real game icons inside Telegram. Works on iOS, Android & PC — 100% free, no login required." />
-<meta property="og:url" content="${canonical}" />
+<meta property="og:title" content="Hell Composer — Self-Hosted Lords Mobile Hell Event Bot" />
+<meta property="og:description" content="Open-source personal Telegram Mini App with 33 real game icons for Lords Mobile Hell Event alerts. Clone & self-host free on GitHub Actions + Cloudflare." />
 <meta property="og:image" content="${ogImageUrl}" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Hell Composer — Free Lords Mobile Hell Event Alert Bot" />
-<meta name="twitter:description" content="Visual Telegram Mini App for Lords Mobile Hell Event alerts (Watcher, Artifact, Chaos Dragon, Orbs, Monster Chests). Free & open source." />
+<meta name="twitter:title" content="Hell Composer — Self-Hosted Lords Mobile Hell Event Bot" />
+<meta name="twitter:description" content="Open-source personal Telegram Mini App for Lords Mobile Hell Event alerts. Clone and deploy your own free instance." />
 <meta name="twitter:image" content="${ogImageUrl}" />
 <link rel="preload" as="image" href="${spriteUrl}" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -592,8 +510,8 @@ export function renderLandingHtml(env = {}, origin = "") {
           <span class="lang-sep">/</span>
           <button id="bVi" onclick="setL('vi')">VI</button>
         </div>
-        <a class="nav-link" href="https://github.com/${repoPath}" target="_blank" rel="noopener">GitHub</a>
-        <a class="nav-link" style="color:var(--ink)" href="https://t.me/${botUsername}" target="_blank" rel="noopener" data-en="Open Bot →" data-vi="Mở Bot →">Open Bot →</a>
+        <a class="nav-link" href="${repoUrl}" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-link" style="color:var(--ink)" href="${setupUrl}" target="_blank" rel="noopener" data-en="Self-Host Guide →" data-vi="Hướng dẫn tự cài →">Self-Host Guide →</a>
       </div>
     </div>
   </header>
@@ -601,15 +519,15 @@ export function renderLandingHtml(env = {}, origin = "") {
   <section class="hero-wrap">
     <div class="container hero-grid">
       <div>
-        <div class="eyebrow" data-en="Lords Mobile · Telegram Mini App · Free & Open Source" data-vi="Lords Mobile · Telegram Mini App · Miễn phí & Mã nguồn mở">Lords Mobile · Telegram Mini App · Free & Open Source</div>
+        <div class="eyebrow" data-en="Lords Mobile · Self-Hosted Telegram Mini App · MIT Open Source" data-vi="Lords Mobile · Telegram Mini App tự triển khai · Mã nguồn mở MIT">Lords Mobile · Self-Hosted Telegram Mini App · MIT Open Source</div>
         <h1 id="heroTitle">Every Hell Event you care about, <em>nothing else.</em></h1>
-        <p class="lead" data-en="Select exact tasks, hero medals, talent orbs, or monster chests by real in-game icons inside Telegram. Get clean full-image alerts the moment a matching #Hell drops — no game login required." data-vi="Chọn trực tiếp nhiệm vụ, huy hiệu Watcher, Chaos Dragon, Cổ vật hay Rương quái bằng hình game thật ngay trong Telegram. Nhận nguyên tấm ảnh sự kiện ngay khi có #Hell khớp bộ lọc — không cần đăng nhập game.">Select exact tasks, hero medals, talent orbs, or monster chests by real in-game icons inside Telegram. Get clean full-image alerts the moment a matching #Hell drops — no game login required.</p>
+        <p class="lead" data-en="Clone and run your own private Lords Mobile Hell Event bot on free GitHub Actions + Cloudflare Workers. Filter Watcher, Chaos Dragon, Artifact, Orbs, and Monster Chests by real in-game icons." data-vi="Clone và tự chạy bot báo Hell Event Lords Mobile riêng cho cá nhân miễn phí trên GitHub Actions + Cloudflare Workers. Chọn lọc trực tiếp Watcher, Chaos Dragon, Cổ vật, Ngọc và Rương quái bằng hình icon game thật.">Clone and run your own private Lords Mobile Hell Event bot on free GitHub Actions + Cloudflare Workers. Filter Watcher, Chaos Dragon, Artifact, Orbs, and Monster Chests by real in-game icons.</p>
         <div class="cta-row">
-          <a class="btn-cta" href="https://t.me/${botUsername}" target="_blank" rel="noopener">
-            <span data-en="Start on Telegram" data-vi="Mở ngay trên Telegram">Start on Telegram</span>
+          <a class="btn-cta" href="${setupUrl}" target="_blank" rel="noopener">
+            <span data-en="Clone & Self-Host on GitHub" data-vi="Clone & Tự cài trên GitHub">Clone & Self-Host on GitHub</span>
             <span class="arr">→</span>
           </a>
-          <a class="link-cta" href="https://github.com/${repoPath}" target="_blank" rel="noopener" data-en="Inspect source on GitHub ↗" data-vi="Xem mã nguồn trên GitHub ↗">Inspect source on GitHub ↗</a>
+          <a class="link-cta" href="#guide" data-en="Watch 10s demo ↓" data-vi="Xem video 10 giây ↓">Watch 10s demo ↓</a>
         </div>
         <div class="stats">
           <div>
@@ -698,33 +616,33 @@ export function renderLandingHtml(env = {}, origin = "") {
       </div>
       <div class="faq-list reveal">
         <details class="faq-item" open>
-          <summary data-en="Does this work on iPhone (iOS), Android, and PC as a HephBot alternative?" data-vi="Bot có dùng được trên iPhone (iOS), Android và máy tính không?">Does this work on iPhone (iOS), Android, and PC as a HephBot alternative?</summary>
-          <p data-en="Yes. Unlike legacy Android-only Hell Notification APKs or retired bots like HephBot, Hell Composer runs natively as a Telegram Mini App on iOS, Android, macOS, Windows, and Web — nothing extra to install." data-vi="Có. Khác với các app APK chỉ chạy trên Android hay các bot cũ như HephBot đã đóng cửa, Hell Composer chạy trực tiếp trong Telegram trên cả iOS, Android và PC — không cần cài ứng dụng ngoài.">Yes. Unlike legacy Android-only Hell Notification APKs or retired bots like HephBot, Hell Composer runs natively as a Telegram Mini App on iOS, Android, macOS, Windows, and Web — nothing extra to install.</p>
+          <summary data-en="How do I use this bot?" data-vi="Làm sao để dùng bot này?">How do I use this bot?</summary>
+          <p data-en="This repository is designed for private self-hosting. Fork or clone the repo on GitHub, create your own Telegram bot via @BotFather, and follow the 5-minute setup guide using free GitHub Actions and Cloudflare Workers." data-vi="Dự án này dành cho mục đích tự triển khai cá nhân. Bạn chỉ cần fork hoặc clone repo trên GitHub, tạo bot Telegram riêng qua @BotFather rồi làm theo hướng dẫn cài đặt miễn phí trên GitHub Actions + Cloudflare Workers.">This repository is designed for private self-hosting. Fork or clone the repo on GitHub, create your own Telegram bot via @BotFather, and follow the 5-minute setup guide using free GitHub Actions and Cloudflare Workers.</p>
         </details>
         <details class="faq-item">
           <summary data-en="Is it safe? Do I need to log into my Lords Mobile account?" data-vi="Dùng bot có an toàn không? Có cần đăng nhập tài khoản game không?">Is it safe? Do I need to log into my Lords Mobile account?</summary>
-          <p data-en="100% safe. The bot never asks for your IGG ID, password, or game access, and never touches the game client. It only reads public #Hell announcements and forwards matching event cards to your Telegram." data-vi="An toàn tuyệt đối. Bot không bao giờ yêu cầu IGG ID, mật khẩu hay can thiệp vào game. Bot chỉ đọc thông báo #Hell công khai và gửi ảnh sự kiện khớp bộ lọc về Telegram của bạn.">100% safe. The bot never asks for your IGG ID, password, or game access, and never touches the game client. It only reads public #Hell announcements and forwards matching event cards to your Telegram.</p>
+          <p data-en="100% safe. The bot never asks for your IGG ID, password, or game access, and never touches the game client. It only reads public #Hell announcements and notifies your own Telegram chat." data-vi="An toàn tuyệt đối. Bot không bao giờ yêu cầu IGG ID, mật khẩu hay can thiệp vào game. Bot chỉ đọc thông báo #Hell công khai và gửi ảnh sự kiện khớp bộ lọc về Telegram cá nhân của bạn.">100% safe. The bot never asks for your IGG ID, password, or game access, and never touches the game client. It only reads public #Hell announcements and notifies your own Telegram chat.</p>
         </details>
         <details class="faq-item">
           <summary data-en="Can I filter Watcher or Chaos Dragon while excluding Labyrinth or Monster Hunt?" data-vi="Có thể lọc Watcher hoặc Chaos Dragon nhưng loại trừ Mê cung và Săn quái không?">Can I filter Watcher or Chaos Dragon while excluding Labyrinth or Monster Hunt?</summary>
-          <p data-en="Yes. Open the visual Mini App, pick Watcher or Chaos Dragon under Priority Rewards, switch Tasks to Exclude, and tap Labyrinth and Monster Hunt. You can save up to 20 independent filter rules." data-vi="Được. Trong Mini App, bạn chạm chọn Watcher hoặc Chaos Dragon ở mục Phần thưởng, chuyển mục Nhiệm vụ sang Loại trừ rồi chọn Mê cung và Săn quái. Bạn có thể lưu tối đa 20 bộ lọc độc lập.">Yes. Open the visual Mini App, pick Watcher or Chaos Dragon under Priority Rewards, switch Tasks to Exclude, and tap Labyrinth and Monster Hunt. You can save up to 20 independent filter rules.</p>
+          <p data-en="Yes. Open your private Mini App, pick Watcher or Chaos Dragon under Priority Rewards, switch Tasks to Exclude, and tap Labyrinth and Monster Hunt. You can save up to 20 independent filter rules." data-vi="Được. Trong Mini App cá nhân, bạn chạm chọn Watcher hoặc Chaos Dragon ở mục Phần thưởng, chuyển mục Nhiệm vụ sang Loại trừ rồi chọn Mê cung và Săn quái. Bạn có thể lưu tối đa 20 bộ lọc độc lập.">Yes. Open your private Mini App, pick Watcher or Chaos Dragon under Priority Rewards, switch Tasks to Exclude, and tap Labyrinth and Monster Hunt. You can save up to 20 independent filter rules.</p>
         </details>
         <details class="faq-item">
-          <summary data-en="Is it free and open source?" data-vi="Bot có miễn phí và công khai mã nguồn không?">Is it free and open source?</summary>
-          <p data-en="Yes — 100% free with zero ads, released under the MIT License on GitHub so anyone can inspect the code or self-host their own instance." data-vi="Có — miễn phí 100%, không quảng cáo và mở mã nguồn theo giấy phép MIT trên GitHub để ai cũng có thể kiểm tra mã nguồn hoặc tự triển khai riêng.">Yes — 100% free with zero ads, released under the MIT License on GitHub so anyone can inspect the code or self-host their own instance.</p>
+          <summary data-en="Does self-hosting cost anything?" data-vi="Tự triển khai có tốn phí không?">Does self-hosting cost anything?</summary>
+          <p data-en="No — for a personal single-owner instance, everything fits comfortably inside the free tiers of GitHub Actions (public repo) and Cloudflare Workers / D1 or GitHub Secret Gist." data-vi="Không — với nhu cầu dùng cá nhân, toàn bộ hệ thống chạy gọn trong hạn mức miễn phí của GitHub Actions (repo Public) và Cloudflare Workers / D1 hoặc GitHub Secret Gist.">No — for a personal single-owner instance, everything fits comfortably inside the free tiers of GitHub Actions (public repo) and Cloudflare Workers / D1 or GitHub Secret Gist.</p>
         </details>
       </div>
     </div>
   </section>
 
   <section class="container closing reveal">
-    <h2 data-en="Ready in ten seconds, free forever." data-vi="Bắt đầu trong 10 giây, miễn phí hoàn toàn.">Ready in ten seconds, free forever.</h2>
+    <h2 data-en="Deploy your own private instance in five minutes." data-vi="Tự cài đặt bot riêng của bạn trong 5 phút.">Deploy your own private instance in five minutes.</h2>
     <div class="cta-row" style="margin-bottom:0">
-      <a class="btn-cta" href="https://t.me/${botUsername}" target="_blank" rel="noopener">
-        <span data-en="Open Hell Composer in Telegram" data-vi="Mở Hell Composer trên Telegram">Open Hell Composer in Telegram</span>
+      <a class="btn-cta" href="${setupUrl}" target="_blank" rel="noopener">
+        <span data-en="View Setup Guide on GitHub" data-vi="Xem hướng dẫn tự cài trên GitHub">View Setup Guide on GitHub</span>
         <span class="arr">→</span>
       </a>
-      <a class="link-cta" href="https://github.com/${repoPath}" target="_blank" rel="noopener" data-en="Star on GitHub ↗" data-vi="Tặng Star trên GitHub ↗">Star on GitHub ↗</a>
+      <a class="link-cta" href="${repoUrl}" target="_blank" rel="noopener" data-en="Star on GitHub ↗" data-vi="Tặng Star trên GitHub ↗">Star on GitHub ↗</a>
     </div>
   </section>
 

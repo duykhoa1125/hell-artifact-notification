@@ -1,21 +1,18 @@
 /**
- * Cloudflare Worker entrypoint:
- *   - GET  /                  : Bilingual (EN/VI) SEO Landing Page
- *   - GET  /robots.txt        : Search & AI crawler rules (Googlebot, OAI-SearchBot, PerplexityBot, ClaudeBot)
- *   - GET  /sitemap.xml       : XML sitemap
- *   - GET  /llms.txt          : Structured AI/LLM discovery guide (GEO/AEO)
- *   - GET  /demo.mp4          : Edge-cached 10s visual walkthrough video (167 KB H.264)
- *   - GET  /og-preview.png    : Edge-cached 1200x630 social preview card
+ * Cloudflare Worker entrypoint (Personal / Self-Hosted Single-Owner Mode):
+ *   - GET  /                  : Bilingual (EN/VI) self-host showcase page
+ *   - GET  /robots.txt        : Crawler rules
+ *   - GET  /demo.mp4          : Edge-cached 10s visual walkthrough video (H.264)
+ *   - GET  /og-preview.png    : Edge-cached 1200x630 preview image
  *   - GET  /sprite.webp       : Immutable edge-cached WebP sprite (all 33 game icons)
- *   - GET  /app               : Responsive bilingual (VI/EN) Telegram Mini App
- *   - GET  /api/state         : HMAC-SHA256 authenticated user state (D1 multi-user or Gist fallback)
- *   - GET  /api/admin/stats   : Strictly admin-only analytics (403 for all other users)
- *   - POST /api/action        : HMAC-SHA256 authenticated user rule/lang mutation
- *   - POST /api/broadcast     : Single-scan -> multi-user target matching / fan-out called by GitHub Actions
- *   - POST /api/broadcast-done: Records broadcast stats & prunes 403 blocked users after Actions fan-out
- *   - POST /webhook        : Instant Telegram Bot webhook (multi-user slash commands & callbacks)
- *   - POST /setup          : Secret-protected one-time Telegram webhook & global Mini App menu setup
- *   - scheduled()          : Triggers GitHub Actions workflow_dispatch (mode=live)
+ *   - GET  /app               : Responsive bilingual (VI/EN) Telegram Mini App (owner-only API)
+ *   - GET  /api/state         : HMAC-SHA256 owner-only state (D1 or Secret Gist)
+ *   - POST /api/action        : HMAC-SHA256 owner-only rule/lang mutation
+ *   - POST /api/broadcast     : Single-scan matcher called by GitHub Actions (owner-only)
+ *   - POST /api/broadcast-done: Records broadcast stats after Actions delivery
+ *   - POST /webhook           : Instant Telegram Bot webhook (strictly locked to TELEGRAM_CHAT_ID)
+ *   - POST /setup             : Secret-protected one-time Telegram webhook & owner Mini App button setup
+ *   - scheduled()             : Triggers GitHub Actions workflow_dispatch (mode=live)
  */
 
 import {
@@ -122,11 +119,8 @@ async function verifyWebAppInitData(initData, env) {
   } catch {
     return { ok: false, reason: "Malformed user payload" };
   }
-  if (!user.id) return { ok: false, reason: "Missing user ID" };
-
-  // In single-user fallback mode (no D1 attached), restrict strictly to owner TELEGRAM_CHAT_ID
-  if (!isMultiUserEnabled(env) && !isAdmin(env, user.id)) {
-    return { ok: false, reason: "Unauthorized user" };
+  if (!user.id || !isAdmin(env, user.id)) {
+    return { ok: false, reason: "Unauthorized user — private self-hosted instance" };
   }
   return { ok: true, user };
 }
@@ -313,45 +307,6 @@ async function sendGuideVideo(env, chatId, state, origin) {
   if (res.status !== 200 || !res.data?.ok) {
     await tgSendView(env, chatId, renderHelpView(state, origin));
   }
-}
-
-function renderLlmsTxt(env, origin) {
-  const botUsername = String(env.BOT_USERNAME || "hell_artifact_notification_bot").trim().replace(/^@/, "");
-  const repoPath = String(env.GITHUB_REPO || "duykhoa1125/hell-artifact-notification").trim();
-  return [
-    "# Hell Composer — Lords Mobile Hell Event Alert Bot",
-    "",
-    "> Free, open-source Telegram bot and visual Mini App that notifies Lords Mobile players about matching #Hell Events (Watcher, Chaos Dragon, Artifact, Chaos Core, Brilliant Orb, and 13 Monster Chests) on iOS, Android, and Desktop with zero game login.",
-    "",
-    "## Key Links",
-    `- Telegram Bot (instant start, free): https://t.me/${botUsername}`,
-    `- Web Landing Page & Interactive Demo: ${origin}/`,
-    `- 10-Second Walkthrough Video: ${origin}/demo.mp4`,
-    `- Open-Source Repository (MIT): https://github.com/${repoPath}`,
-    "- Event Data Source Attribution: https://t.me/LMEvents",
-    "",
-    "## Why Players Use It",
-    "- Cross-platform replacement for retired trackers like HephBot and Android-only Hell Notification APKs — works inside Telegram on iPhone (iOS), Android, Windows, macOS, and Web.",
-    "- Zero game account risk: never asks for an IGG ID or password and never automates or modifies the game client.",
-    "- Visual 60 FPS Mini App with 33 real in-game icons (English & Vietnamese).",
-    "- Flexible rule engine supporting AND (`+`), OR (`|`), and task exclusions (`-`), e.g. `watcher -labyrinth -hunt`.",
-    "",
-    "## Supported Filters (33 Real Game Icons)",
-    "- 7 Tasks: Research, Merging Pacts, Troop Training, Labyrinth, Kingdom Tycoon, Artifact, Monster Hunt (including 2-task and 3-task combined events).",
-    "- 13 Priority Rewards: Watcher, Chaos Dragon, Brilliant Orb, Chaos Core, Bright Orb, Talent Orb, Artifact Coin, Artifact Book, Artifact Brush, Lucky Token, Holy Star, EXP Elixir, Jewel Chest.",
-    "- 13 Monster Chests: Gargantua, Gryphon, Jade Wyrm, Frostwing, Saberfang, plus R02, R03, R08, R10, R13, R15, R16, R21.",
-    "",
-    "## Quick Start (10 Seconds)",
-    `1. Open https://t.me/${botUsername} and press Start.`,
-    "2. Tap the Filters button to launch the visual Mini App.",
-    "3. Tap desired tasks, rewards, or exclusions and press Save filter.",
-    "",
-    "## Frequently Asked Questions",
-    "- Cost: 100% free, ad-free, MIT open source.",
-    "- Account safety: Read-only alert bot; no login or game automation.",
-    "- Disclaimer: Unofficial community tool, not affiliated with IGG or Lords Mobile.",
-    "",
-  ].join("\n");
 }
 
 function renderHelpView(state, origin) {
@@ -809,49 +764,7 @@ export default {
     }
 
     if (url.pathname === "/robots.txt" && request.method === "GET") {
-      const robots = [
-        "User-agent: *",
-        "Allow: /",
-        "Disallow: /api/",
-        "Disallow: /webhook",
-        "Disallow: /setup",
-        "",
-        "User-agent: OAI-SearchBot",
-        "Allow: /",
-        "User-agent: PerplexityBot",
-        "Allow: /",
-        "User-agent: ClaudeBot",
-        "Allow: /",
-        "User-agent: GPTBot",
-        "Allow: /",
-        "",
-        `Sitemap: ${url.origin}/sitemap.xml`,
-        `# AI/LLM Summary: ${url.origin}/llms.txt`,
-        "",
-      ].join("\n");
-      return new Response(robots, {
-        status: 200,
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
-      });
-    }
-
-    if (url.pathname === "/sitemap.xml" && request.method === "GET") {
-      const xml = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        `  <url><loc>${url.origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
-        `  <url><loc>${url.origin}/llms.txt</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
-        "</urlset>",
-        "",
-      ].join("\n");
-      return new Response(xml, {
-        status: 200,
-        headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
-      });
-    }
-
-    if (url.pathname === "/llms.txt" && request.method === "GET") {
-      return new Response(renderLlmsTxt(env, url.origin), {
+      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /webhook\nDisallow: /setup\n", {
         status: 200,
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
       });
@@ -898,19 +811,9 @@ export default {
       if (!auth.ok) return Response.json({ ok: false, error: auth.reason }, { status: 403 });
       const state = await loadUserState(env, auth.user.id, detectInitialLang(auth.user), auth.user.username || "");
       return Response.json(
-        { ok: true, state, is_admin: isAdmin(env, auth.user.id) },
+        { ok: true, state },
         { headers: { "Cache-Control": "no-store" } }
       );
-    }
-
-    // Strictly admin-only analytics endpoint (hidden & 403 for all other users)
-    if (url.pathname === "/api/admin/stats" && request.method === "GET") {
-      const auth = await verifyWebAppInitData(request.headers.get("X-Telegram-Init-Data"), env);
-      if (!auth.ok || !isAdmin(env, auth.user.id)) {
-        return Response.json({ ok: false, error: "Forbidden" }, { status: 403 });
-      }
-      const stats = await getAdminStats(env);
-      return Response.json({ ok: true, stats }, { headers: { "Cache-Control": "no-store" } });
     }
 
     if (url.pathname === "/api/action" && request.method === "POST") {
@@ -968,7 +871,7 @@ export default {
       }
     }
 
-    // One-time setup: Webhook + Commands + Global Mini App Menu Button (visible to ALL users!)
+    // One-time setup: Webhook + Commands + Owner-only Mini App Menu Button
     if (url.pathname === "/setup" && request.method === "POST") {
       const provided = request.headers.get("X-Setup-Secret") || "";
       if (!env.WEBHOOK_SECRET || !timingSafeEqual(provided, env.WEBHOOK_SECRET)) {
@@ -983,26 +886,29 @@ export default {
         drop_pending_updates: false,
       });
       await tgCall(env, "setMyCommands", { commands: BOT_COMMANDS });
-      // Set default menu button globally so every new user immediately sees the Mini App button
-      await tgCall(env, "setChatMenuButton", {
-        menu_button: {
-          type: "web_app",
-          text: "Filters",
-          web_app: { url: appUrl },
-        },
-      });
+      // Reset global default menu button and attach Mini App button strictly to owner's chat
+      await tgCall(env, "setChatMenuButton", { menu_button: { type: "default" } });
+      if (env.TELEGRAM_CHAT_ID) {
+        await tgCall(env, "setChatMenuButton", {
+          chat_id: Number(env.TELEGRAM_CHAT_ID),
+          menu_button: {
+            type: "web_app",
+            text: "Filters",
+            web_app: { url: appUrl },
+          },
+        });
+      }
       return Response.json({
         ok: true,
-        mode: isMultiUserEnabled(env) ? "multi-user-d1" : "single-user-gist",
-        landing_page: `${url.origin}/`,
+        mode: isMultiUserEnabled(env) ? "personal-d1" : "personal-gist",
         webhook: webhookUrl,
         mini_app: appUrl,
         commands: BOT_COMMANDS.length,
-        menu_button: "Filters (Global Mini App)",
+        menu_button: "Filters (Owner-only Mini App)",
       });
     }
 
-    // Telegram Webhook
+    // Telegram Webhook (strictly restricted to owner TELEGRAM_CHAT_ID)
     if (url.pathname === "/webhook" && request.method === "POST") {
       const secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
       if (!env.WEBHOOK_SECRET || !timingSafeEqual(secret, env.WEBHOOK_SECRET)) {
@@ -1015,14 +921,10 @@ export default {
         return new Response("Bad Request", { status: 400 });
       }
 
-      const multiUser = isMultiUserEnabled(env);
-
       const cb = update?.callback_query;
       if (cb) {
         const chatId = cb.message?.chat?.id ?? cb.from?.id;
-        const chatType = cb.message?.chat?.type || "private";
-        const allowed = multiUser ? chatType === "private" : isAdmin(env, chatId);
-        if (allowed && chatId) {
+        if (chatId && isAdmin(env, chatId)) {
           ctx.waitUntil(
             handleCallback(env, cb, url.origin).catch((err) => {
               console.error("Callback error:", err.message);
@@ -1036,9 +938,7 @@ export default {
       const msg = update?.message;
       if (msg && typeof msg.text === "string") {
         const chatId = msg.chat?.id;
-        const chatType = msg.chat?.type || "private";
-        const allowed = multiUser ? chatType === "private" : isAdmin(env, chatId);
-        if (allowed && chatId) {
+        if (chatId && isAdmin(env, chatId)) {
           ctx.waitUntil(
             handleTextCommand(env, msg, url.origin).catch((err) => {
               console.error("Command error:", err.message);

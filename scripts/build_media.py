@@ -148,9 +148,9 @@ def build_og_image() -> Path:
     d.text((70, 392), "Filter Watcher, Artifact, Chaos Dragon, Orbs & Monster Chests", font=f_lead, fill=INK_2)
     d.text((70, 424), "by real in-game icons. Clean full-image alerts, zero game login.", font=f_lead, fill=INK_2)
 
-    # Dark CTA button
-    d.rounded_rectangle((70, 488, 438, 544), radius=12, fill=INK)
-    d.text((96, 504), "t.me/hell_artifact_notification_bot  →", font=f_cta, fill=(255, 255, 255))
+    # Dark CTA button (generic self-host GitHub link, no private bot handle)
+    d.rounded_rectangle((70, 488, 390, 544), radius=12, fill=INK)
+    d.text((96, 504), "Self-host free on GitHub  →", font=f_cta, fill=(255, 255, 255))
 
     # Right preview card (Mini App look)
     cx0, cy0, cx1, cy1 = 682, 128, 1130, 558
@@ -309,7 +309,7 @@ def build_demo_video() -> Path:
         d.ellipse((PX0 + 16, PY0 + 12, PX0 + 44, PY0 + 40), fill=ACCENT)
         d.text((PX0 + 24, PY0 + 17), "H", font=f_btn, fill=(255, 255, 255))
         d.text((PX0 + 54, PY0 + 12), "Hell Event Notifier", font=f_ui_b, fill=INK)
-        d.text((PX0 + 54, PY0 + 28), "bot · @hell_artifact_notification_bot", font=f_tiny, fill=MUTED)
+        d.text((PX0 + 54, PY0 + 28), "bot · private self-hosted instance", font=f_tiny, fill=MUTED)
 
         # Chat welcome bubble
         bx0, by0, bx1, by1 = PX0 + 16, PY0 + 68, PX1 - 36, PY0 + 190

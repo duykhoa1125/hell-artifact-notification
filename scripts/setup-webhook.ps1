@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Registers Telegram Webhook (message + callback_query) and /menu commands via Cloudflare Worker /setup.
   Reads WORKER_URL and WEBHOOK_SECRET from the local gitignored .env file.

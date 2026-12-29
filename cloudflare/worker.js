@@ -1036,10 +1036,7 @@ function renderMiniAppHtml() {
       <div class="head">
         <h1 class="serif-title">Hell composer</h1>
         <div class="head-tools">
-          <button id="btnPause" class="chip-btn" onclick="togglePause()">
-            <span id="statusDot" class="dot"></span>
-            <span id="statusText">Đang chạy</span>
-          </button>
+          <span id="pausedTag" class="meter-pill hidden">Đang tạm dừng</span>
           <button class="chip-btn" onclick="runTest()">Test</button>
         </div>
       </div>
@@ -1357,8 +1354,7 @@ function renderHeaderAndList() {
   document.getElementById("totalRatio").textContent = "/ " + totalCnt + " đang bật";
   document.getElementById("segActive").style.width = (totalCnt ? (enabledCnt / totalCnt) * 100 : 0) + "%";
 
-  document.getElementById("statusDot").className = "dot" + (STATE.paused ? " paused" : "");
-  document.getElementById("statusText").textContent = STATE.paused ? "Tạm dừng" : "Đang chạy";
+  document.getElementById("pausedTag").classList.toggle("hidden", !STATE.paused);
 
   const lastId = STATE.last_checked?.post_id;
   document.getElementById("lastPostInfo").textContent = lastId ? ("Bài gần nhất #" + lastId) : "Chưa kiểm tra";
@@ -1481,9 +1477,6 @@ function deleteRule(id) {
   }, { type: "delete_rule", id });
 }
 function resetRules() { enqueueOptimistic(null, { type: "reset_rules" }); }
-function togglePause() {
-  enqueueOptimistic(() => { STATE.paused = !STATE.paused; }, { type: "toggle_pause" });
-}
 function runTest() {
   showToast("Đang gửi yêu cầu kiểm tra...");
   enqueueOptimistic(null, { type: "test_live" });

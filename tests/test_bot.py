@@ -150,10 +150,22 @@ class TestRuleEngineAndCommands(unittest.TestCase):
         self.assertTrue(mutated)
         self.assertEqual(len(state["rules"]), 1)
 
-        # Catalog & Test
+        # Catalog, Language switch & Test
         reply, mutated, _ = bot.handle_command("/catalog chests", state, self.catalog)
         self.assertFalse(mutated)
         self.assertIn("gryphon_chest", reply)
+
+        reply, mutated, _ = bot.handle_command("/lang en", state, self.catalog)
+        self.assertTrue(mutated)
+        self.assertEqual(state["lang"], "en")
+        self.assertIn("English", reply)
+
+        reply, mutated, _ = bot.handle_command("/catalog", state, self.catalog)
+        self.assertIn("TASKS (7):", reply)
+        self.assertIn("Merging Pacts", reply)
+
+        self.assertIn("NEW HELL ICON DETECTED", bot.format_unknown_caption([{"kind": "task"}], lang="en"))
+        self.assertIn("PHÁT HIỆN BIỂU TƯỢNG", bot.format_unknown_caption([{"kind": "task"}], lang="vi"))
 
         reply, mutated, action = bot.handle_command("/test", state, self.catalog)
         self.assertFalse(mutated)
@@ -165,9 +177,11 @@ class TestRuleEngineAndCommands(unittest.TestCase):
             store = bot.StateStore(local_path=path)
             st = store.load()
             bot.handle_command("/add chaos_core", st, self.catalog)
+            bot.handle_command("/lang en", st, self.catalog)
             store.save(st)
             st2 = store.load()
             self.assertEqual([r["expr"] for r in st2["rules"]], ["artifact", "chaos_core"])
+            self.assertEqual(st2["lang"], "en")
 
 
 if __name__ == "__main__":

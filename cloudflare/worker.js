@@ -1,106 +1,30 @@
 /**
- * Cloudflare Worker: Hell Event Scheduler + High-Performance Telegram Mini App + Inline Menu
- *
- * Deployed automatically via GitHub Actions (.github/workflows/deploy-worker.yml) using wrangler.toml.
- *
- * Required Secrets / Variables on Cloudflare Worker:
- *   - GITHUB_TOKEN or GH_TOKEN : GitHub PAT with Actions: Read & Write (for workflow_dispatch)
- *   - GITHUB_REPO              : "duykhoa1125/hell-artifact-notification" (or GITHUB_OWNER + GITHUB_REPO)
- *   - GIST_TOKEN               : GitHub PAT with Gists: Read & Write
- *   - GIST_ID                  : Secret Gist ID containing hell_bot_state.json
- *   - TELEGRAM_BOT_TOKEN       : Telegram Bot Token from @BotFather
- *   - TELEGRAM_CHAT_ID         : Your personal Telegram chat_id (numeric ID)
- *   - WEBHOOK_SECRET           : Random secret string (used for Telegram Webhook & /setup)
+ * Cloudflare Worker entrypoint:
+ *   - scheduled() : triggers GitHub Actions workflow_dispatch (mode=live)
+ *   - /sprite.webp: immutable edge-cached WebP sprite for all 33 game icons
+ *   - /app        : responsive bilingual (VI/EN) Telegram Mini App
+ *   - /api/*      : HMAC-SHA256 authenticated Mini App API backed by Private GitHub Gist
+ *   - /webhook    : instant Telegram Bot webhook (slash commands + inline buttons)
+ *   - /setup      : secret-protected one-time Telegram webhook & menu registration
  */
 
-import { SPRITE_H, SPRITE_VERSION, SPRITE_W, SPRITE_WEBP_B64 } from "./sprite.js";
+import {
+  addRuleToState,
+  BOT_COMMANDS,
+  defaultState,
+  describeRuleHuman,
+  escHtml,
+  GIST_FILENAME,
+  normalizeLang,
+  normalizeState,
+  parseRuleExpr,
+  PRESETS,
+} from "./catalog.js";
+import { renderMiniAppHtml } from "./miniapp.js";
+import { SPRITE_WEBP_B64 } from "./sprite.js";
 
-const GIST_FILENAME = "hell_bot_state.json";
-const MAX_RULES = 30;
-const MAX_NOTIFIED_HISTORY = 100;
-const MAX_UNKNOWN_HASHES = 60;
 const WEBAPP_MAX_AGE_SECONDS = 86400; // 24 hours
-
-const BOT_COMMANDS = [
-  { command: "menu", description: "🎮 Mở bảng điều khiển & giao diện hình ảnh" },
-  { command: "test", description: "🧪 Kiểm tra bài #Hell gần nhất trên kênh gốc" },
-  { command: "filters", description: "📋 Xem nhanh danh sách bộ lọc đang cài" },
-  { command: "pause", description: "⏸️ Tạm dừng toàn bộ thông báo Hell" },
-  { command: "resume", description: "▶️ Bật lại thông báo Hell" },
-  { command: "help", description: "❓ Hướng dẫn sử dụng nhanh" },
-];
-
-// Order MUST match catalog.json (and cloudflare/sprite.js built by scripts/build_sprite.py)
-const TASKS = [
-  { idx: 0, code: "research", short: "Nghiên cứu", name: "Nghiên cứu (Research)", aliases: ["nghiencuu", "nc", "res", "b01"] },
-  { idx: 1, code: "merging", short: "Ghép Khế Ước", name: "Ghép Khế Ước (Merging Pacts)", aliases: ["pact", "pacts", "ghep", "tinhlinh", "merge", "b02"] },
-  { idx: 2, code: "training", short: "Luyện lính", name: "Luyện lính (Training)", aliases: ["train", "linh", "luyenlinh", "luyen", "b03"] },
-  { idx: 3, code: "labyrinth", short: "Mê cung", name: "Mê cung (Labyrinth)", aliases: ["lab", "mecung", "b04"] },
-  { idx: 4, code: "tycoon", short: "Tycoon", name: "Trùm Vương Quốc (Tycoon)", aliases: ["trum", "tyc", "b05"] },
-  { idx: 5, code: "artifact", short: "Cổ vật", name: "Cổ vật (Artifact)", aliases: ["covat", "art", "cv", "b06"] },
-  { idx: 6, code: "hunt", short: "Săn quái", name: "Săn quái (Monster Hunt)", aliases: ["monster", "monster_hunt", "sanquai", "quai", "b07"] },
-];
-
-const REWARDS = [
-  // Priority (indices 0..12)
-  { idx: 0, code: "watcher", short: "Watcher", name: "Huy hiệu Watcher", group: "priority", hashtag: "#Watcher", aliases: ["nguoigiamho", "r11"] },
-  { idx: 1, code: "chaos_dragon", short: "Chaos Dragon", name: "Huy hiệu Chaos Dragon", group: "priority", hashtag: "#ChaosDragon", aliases: ["chaos", "dragon", "rong", "r23"] },
-  { idx: 2, code: "brilliant_orb", short: "Ngọc Rực Rỡ", name: "Ngọc Tài Năng Rực Rỡ", group: "priority", hashtag: "#BrilliantOrb", aliases: ["brilliant", "ngocvang", "borb", "r20"] },
-  { idx: 3, code: "chaos_core", short: "Lõi Hỗn Mang", name: "Lõi Hỗn Mang (Chaos Core)", group: "priority", hashtag: "#ChaosCore", aliases: ["core", "loi", "r26"] },
-  { idx: 4, code: "bright_orb", short: "Ngọc Sáng", name: "Ngọc Tài Năng Sáng", group: "priority", hashtag: null, aliases: ["bright", "ngocxanh", "r12"] },
-  { idx: 5, code: "talent_orb", short: "Ngọc thường", name: "Ngọc Tài Năng thường", group: "priority", hashtag: null, aliases: ["orb", "ngocth", "r01"] },
-  { idx: 6, code: "artifact_coin", short: "Xu Cổ Vật", name: "Xu Cổ Vật đỏ", group: "priority", hashtag: null, aliases: ["xucovat", "rcoin", "r14"] },
-  { idx: 7, code: "artifact_book", short: "Sách Cổ Vật", name: "Sách Cổ Vật", group: "priority", hashtag: null, aliases: ["sachcovat", "abook", "r24"] },
-  { idx: 8, code: "artifact_brush", short: "Chổi Cổ Vật", name: "Chổi Cổ Vật", group: "priority", hashtag: null, aliases: ["choi", "brush", "r25"] },
-  { idx: 9, code: "lucky_token", short: "Xu May Mắn", name: "Xu May Mắn (Tycoon)", group: "priority", hashtag: null, aliases: ["token", "xumayman", "r07"] },
-  { idx: 10, code: "holy_star", short: "Sao Thánh", name: "Sao Thánh (Mê cung)", group: "priority", hashtag: null, aliases: ["star", "saothanh", "r09"] },
-  { idx: 11, code: "exp_elixir", short: "Bình EXP", name: "Bình EXP Tinh Linh", group: "priority", hashtag: null, aliases: ["exp", "elixir", "r06"] },
-  { idx: 12, code: "jewel_chest", short: "Rương Ngọc", name: "Rương Ngọc (Jewel)", group: "priority", hashtag: null, aliases: ["jewel", "ruongngoc", "r22"] },
-  // Monster chests (indices 13..25)
-  { idx: 13, code: "chest_r02", short: "Rương R02", name: "Rương R02 (đầu lâu lửa)", group: "chest", hashtag: null, aliases: ["r02"] },
-  { idx: 14, code: "chest_r03", short: "Rương R03", name: "Rương R03 (hộp quà)", group: "chest", hashtag: null, aliases: ["r03"] },
-  { idx: 15, code: "gargantua_chest", short: "Gargantua", name: "Rương Gargantua", group: "chest", hashtag: null, aliases: ["gargantua", "chest_r04", "r04"] },
-  { idx: 16, code: "gryphon_chest", short: "Gryphon", name: "Rương Gryphon", group: "chest", hashtag: null, aliases: ["gryphon", "chest_r05", "r05"] },
-  { idx: 17, code: "chest_r08", short: "Rương R08", name: "Rương R08 (tím sừng cam)", group: "chest", hashtag: null, aliases: ["r08"] },
-  { idx: 18, code: "chest_r10", short: "Rương R10", name: "Rương R10 (vỏ hồng)", group: "chest", hashtag: null, aliases: ["r10"] },
-  { idx: 19, code: "chest_r13", short: "Rương R13", name: "Rương R13 (hoa lá)", group: "chest", hashtag: null, aliases: ["r13"] },
-  { idx: 20, code: "chest_r15", short: "Rương R15", name: "Rương R15 (cầu vàng)", group: "chest", hashtag: null, aliases: ["r15"] },
-  { idx: 21, code: "chest_r16", short: "Rương R16", name: "Rương R16 (gai xương)", group: "chest", hashtag: null, aliases: ["r16"] },
-  { idx: 22, code: "jade_wyrm_chest", short: "Jade Wyrm", name: "Rương Jade Wyrm", group: "chest", hashtag: null, aliases: ["jade", "wyrm", "chest_r17", "r17"] },
-  { idx: 23, code: "frostwing_chest", short: "Frostwing", name: "Rương Frostwing", group: "chest", hashtag: null, aliases: ["frostwing", "frost", "chest_r18", "r18"] },
-  { idx: 24, code: "saberfang_chest", short: "Saberfang", name: "Rương Saberfang", group: "chest", hashtag: null, aliases: ["saberfang", "saber", "chest_r19", "r19"] },
-  { idx: 25, code: "chest_r21", short: "Rương R21", name: "Rương R21 (xương bạc)", group: "chest", hashtag: null, aliases: ["r21"] },
-];
-
-const PRESETS = [
-  { id: "p0", label: "Cổ vật", icon: "artifact", expr: "artifact" },
-  { id: "p1", label: "Watcher", icon: "watcher", expr: "watcher" },
-  { id: "p2", label: "Watcher (-Mê cung/Quái)", icon: "watcher", expr: "watcher -labyrinth -hunt" },
-  { id: "p3", label: "Nghiên cứu/Ghép + Watcher", icon: "research", expr: "research|merging + watcher" },
-  { id: "p4", label: "Chaos Dragon", icon: "chaos_dragon", expr: "chaos_dragon" },
-  { id: "p5", label: "Ngọc Rực Rỡ", icon: "brilliant_orb", expr: "brilliant_orb" },
-  { id: "p6", label: "Lõi Hỗn Mang", icon: "chaos_core", expr: "chaos_core" },
-  { id: "p7", label: "Tycoon + Tướng", icon: "tycoon", expr: "tycoon + watcher|chaos_dragon" },
-];
-
-const ITEM_BY_CODE = new Map([...TASKS, ...REWARDS].map((x) => [x.code, x]));
-
-const ALIAS_MAP = (() => {
-  const m = new Map([
-    ["*", "*"],
-    ["all", "*"],
-    ["tatca", "*"],
-  ]);
-  for (const item of [...TASKS, ...REWARDS]) {
-    m.set(item.code.toLowerCase(), item.code);
-    for (const a of item.aliases || []) m.set(a.toLowerCase(), item.code);
-    if (item.hashtag) {
-      m.set(item.hashtag.toLowerCase(), item.code);
-      m.set(item.hashtag.replace(/^#/, "").toLowerCase(), item.code);
-    }
-  }
-  return m;
-})();
+const USER_AGENT = "hell-event-worker/4.0";
 
 let _SPRITE_BYTES = null;
 function getSpriteBytes() {
@@ -113,163 +37,8 @@ function getSpriteBytes() {
   return _SPRITE_BYTES;
 }
 
-function escHtml(s) {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function resolveToken(raw) {
-  const key = (raw || "").trim().toLowerCase();
-  if (!key) return null;
-  return ALIAS_MAP.get(key) || ALIAS_MAP.get(key.replace(/^#/, "")) || null;
-}
-
-function shortName(code) {
-  if (code === "*") return "Mọi sự kiện";
-  return ITEM_BY_CODE.get(code)?.short || code;
-}
-
-function describeRuleHuman(rule) {
-  const parts = [];
-  for (const group of rule.include || []) {
-    if (group.includes("*")) parts.push("Mọi sự kiện");
-    else parts.push(group.map(shortName).join(" hoặc "));
-  }
-  let text = parts.join(" + ");
-  if (rule.exclude && rule.exclude.length) {
-    text += ` (trừ ${rule.exclude.map(shortName).join(", ")})`;
-  }
-  return text || rule.expr;
-}
-
 // ---------------------------------------------------------------------------
-// State & Rule Engine
-// ---------------------------------------------------------------------------
-
-function defaultState() {
-  return {
-    version: 2,
-    commands_version: 2,
-    paused: false,
-    last_update_id: 0,
-    notified_ids: [],
-    seen_unknown_hashes: [],
-    last_checked: { post_id: 0, rules_hash: "" },
-    rules: [
-      { id: 1, expr: "artifact", include: [["artifact"]], exclude: [], enabled: true },
-    ],
-  };
-}
-
-function normalizeState(raw) {
-  const base = defaultState();
-  if (!raw || typeof raw !== "object") return base;
-  const state = {
-    version: 2,
-    commands_version: Number(raw.commands_version || 2),
-    paused: Boolean(raw.paused),
-    last_update_id: Number(raw.last_update_id || 0),
-    notified_ids: Array.isArray(raw.notified_ids)
-      ? raw.notified_ids.map(Number).filter(Number.isFinite).slice(-MAX_NOTIFIED_HISTORY)
-      : [],
-    seen_unknown_hashes: Array.isArray(raw.seen_unknown_hashes)
-      ? raw.seen_unknown_hashes.filter((x) => typeof x === "string" && /^[0-9a-f]{16}$/i.test(x)).slice(-MAX_UNKNOWN_HASHES)
-      : [],
-    last_checked: raw.last_checked && typeof raw.last_checked === "object"
-      ? raw.last_checked
-      : { post_id: 0, rules_hash: "" },
-    rules: [],
-  };
-  if (Array.isArray(raw.rules)) {
-    let nextId = 1;
-    for (const r of raw.rules.slice(0, MAX_RULES)) {
-      if (!r || !Array.isArray(r.include) || !r.include.length || !r.expr) continue;
-      const rid = Number(r.id || nextId);
-      nextId = Math.max(nextId, rid + 1);
-      state.rules.push({
-        id: rid,
-        expr: String(r.expr).trim(),
-        include: r.include,
-        exclude: Array.isArray(r.exclude) ? r.exclude : [],
-        enabled: r.enabled !== false,
-      });
-    }
-  } else {
-    state.rules = base.rules;
-  }
-  return state;
-}
-
-function parseRuleExpr(expr) {
-  const cleaned = (expr || "").trim();
-  if (!cleaned) throw new Error("Biểu thức bộ lọc đang trống.");
-  const normalized = cleaned
-    .replace(/\s*\+\s*/g, " ")
-    .replace(/\s*([|/])\s*/g, "|");
-  const tokens = normalized.split(/\s+/).filter(Boolean);
-  if (!tokens.length) throw new Error("Biểu thức bộ lọc đang trống.");
-
-  const include = [];
-  const exclude = [];
-  const invalid = [];
-
-  for (const tok of tokens) {
-    if (tok.startsWith("-")) {
-      const negRaw = tok.slice(1);
-      if (!negRaw) {
-        invalid.push(tok);
-        continue;
-      }
-      for (const part of negRaw.split("|")) {
-        const code = resolveToken(part);
-        if (!code || code === "*") invalid.push(`-${part}`);
-        else if (!exclude.includes(code)) exclude.push(code);
-      }
-    } else {
-      const group = [];
-      for (const part of tok.split("|")) {
-        const code = resolveToken(part);
-        if (!code) invalid.push(part);
-        else if (!group.includes(code)) group.push(code);
-      }
-      if (group.length) {
-        const finalGroup = group.includes("*") ? ["*"] : group;
-        const key = JSON.stringify(finalGroup);
-        if (!include.some((g) => JSON.stringify(g) === key)) include.push(finalGroup);
-      }
-    }
-  }
-
-  if (invalid.length) throw new Error(`Mã không hợp lệ: ${invalid.join(", ")}.`);
-  if (!include.length && exclude.length) include.push(["*"]);
-  if (!include.length) throw new Error("Cần ít nhất 1 điều kiện lọc.");
-
-  let canonical = include.map((g) => g.join("|")).join(" + ");
-  if (exclude.length) canonical += " " + exclude.map((c) => `-${c}`).join(" ");
-  return { expr: canonical, include, exclude };
-}
-
-function addRuleToState(state, parsed) {
-  if (state.rules.length >= MAX_RULES) {
-    return { added: false, mutated: false, toast: `⚠️ Đã đạt tối đa ${MAX_RULES} bộ lọc.` };
-  }
-  const existing = state.rules.find((r) => r.expr === parsed.expr);
-  if (existing) {
-    if (!existing.enabled) {
-      existing.enabled = true;
-      return { added: true, mutated: true, toast: `✅ Đã bật lại bộ lọc #${existing.id}` };
-    }
-    return { added: false, mutated: false, toast: `ℹ️ Bộ lọc #${existing.id} đã có sẵn rồi` };
-  }
-  const nextId = state.rules.reduce((m, r) => Math.max(m, r.id), 0) + 1;
-  state.rules.push({ id: nextId, ...parsed, enabled: true });
-  return { added: true, mutated: true, toast: `✅ Đã thêm bộ lọc #${nextId}` };
-}
-
-// ---------------------------------------------------------------------------
-// Security: Telegram Mini App initData HMAC-SHA256 Verification
+// Security: Constant-Time Compare & Telegram Mini App HMAC-SHA256 Validation
 // ---------------------------------------------------------------------------
 
 function timingSafeEqual(a, b) {
@@ -296,10 +65,10 @@ function toHex(bytes) {
 }
 
 async function verifyWebAppInitData(initData, env) {
-  if (!initData || typeof initData !== "string") return { ok: false, reason: "Thiếu xác thực Telegram" };
+  if (!initData || typeof initData !== "string") return { ok: false, reason: "Missing Telegram auth data" };
   const params = new URLSearchParams(initData);
   const hash = params.get("hash") || "";
-  if (!/^[0-9a-f]{64}$/i.test(hash)) return { ok: false, reason: "Chữ ký không hợp lệ" };
+  if (!/^[0-9a-f]{64}$/i.test(hash)) return { ok: false, reason: "Invalid signature" };
 
   const pairs = [];
   for (const [k, v] of params.entries()) {
@@ -311,1218 +80,53 @@ async function verifyWebAppInitData(initData, env) {
   const secretKey = await hmacSha256(new TextEncoder().encode("WebAppData"), env.TELEGRAM_BOT_TOKEN);
   const computed = toHex(await hmacSha256(secretKey, dataCheckString));
   if (!timingSafeEqual(computed, hash.toLowerCase())) {
-    return { ok: false, reason: "Xác thực chữ ký thất bại" };
+    return { ok: false, reason: "Signature verification failed" };
   }
 
   const authDate = Number(params.get("auth_date") || 0);
   const nowSec = Math.floor(Date.now() / 1000);
   if (!authDate || Math.abs(nowSec - authDate) > WEBAPP_MAX_AGE_SECONDS) {
-    return { ok: false, reason: "Phiên đã hết hạn, hãy mở lại từ Telegram" };
+    return { ok: false, reason: "Session expired — please reopen from Telegram" };
   }
 
   let user;
   try {
     user = JSON.parse(params.get("user") || "{}");
   } catch {
-    return { ok: false, reason: "Không đọc được thông tin user" };
+    return { ok: false, reason: "Malformed user payload" };
   }
   if (String(user.id || "") !== String(env.TELEGRAM_CHAT_ID)) {
-    return { ok: false, reason: "Không có quyền truy cập" };
+    return { ok: false, reason: "Unauthorized user" };
   }
   return { ok: true, user };
 }
 
 // ---------------------------------------------------------------------------
-// Chat Inline Keyboard Views
+// External API Clients (GitHub Gist, GitHub Actions, Telegram Bot API)
 // ---------------------------------------------------------------------------
 
-function renderHomeView(state, origin) {
-  const enabledCnt = state.rules.filter((r) => r.enabled).length;
-  const statusBadge = state.paused ? "⏸️ <b>Đang tạm dừng</b>" : "🟢 <b>Đang hoạt động</b>";
-  const lastPost = state.last_checked?.post_id ? `#${state.last_checked.post_id}` : "chưa có";
-
-  const lines = [
-    "🎮 <b>BẢNG ĐIỀU KHIỂN HELL EVENT</b>",
-    "━━━━━━━━━━━━━━━━━━━━",
-    `📡 Trạng thái: ${statusBadge}`,
-    `🎯 Bộ lọc đang bật: <b>${enabledCnt}/${state.rules.length}</b>`,
-    `🔎 Bài #Hell gần nhất: <code>${lastPost}</code>`,
-    "",
-    "📋 <b>Danh sách bộ lọc hiện tại:</b>",
-  ];
-
-  if (!state.rules.length) {
-    lines.push("<i>(Chưa có bộ lọc nào)</i>");
-  } else {
-    for (const r of state.rules) {
-      const icon = r.enabled ? "✅" : "⬜";
-      lines.push(`${icon} <b>#${r.id}.</b> ${escHtml(describeRuleHuman(r))}`);
-    }
-  }
-
-  const pauseBtn = state.paused
-    ? { text: "▶️ Bật lại bot", callback_data: "m:pause" }
-    : { text: "⏸️ Tạm dừng bot", callback_data: "m:pause" };
-
-  const keyboard = [];
-  if (origin) {
-    keyboard.push([
-      { text: "🎨 Chọn bộ lọc bằng HÌNH ẢNH", web_app: { url: `${origin}/app?tab=build` } },
-    ]);
-    keyboard.push([
-      { text: "📋 Quản lý bộ lọc (Hình ảnh)", web_app: { url: `${origin}/app?tab=list` } },
-    ]);
-  }
-  keyboard.push([
-    { text: "🧪 Test #Hell gần nhất", callback_data: "m:test" },
-    pauseBtn,
-  ]);
-  keyboard.push([
-    { text: "🔄 Làm mới", callback_data: "m:home" },
-    { text: "❓ Hướng dẫn", callback_data: "m:help" },
-  ]);
-
-  return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+function resolveRepoPath(env) {
+  const repo = (env.GITHUB_REPO || "").trim();
+  const owner = (env.GITHUB_OWNER || "").trim();
+  if (repo.includes("/")) return repo;
+  if (owner && repo) return `${owner}/${repo}`;
+  throw new Error("Missing GITHUB_REPO (expected 'owner/repo')");
 }
 
-function renderHelpView(origin) {
-  const text = [
-    "❓ <b>HƯỚNG DẪN SỬ DỤNG NHANH</b>",
-    "━━━━━━━━━━━━━━━━━━━━",
-    "1️⃣ Bấm nút <b>🎨 Bộ lọc</b> (góc dưới bên trái) hoặc <b>🎨 Chọn bộ lọc bằng HÌNH ẢNH</b> để mở giao diện icon game.",
-    "2️⃣ Chạm thẳng vào hình <b>Nhiệm vụ</b>, <b>Phần thưởng</b> hoặc <b>Rương quái</b> muốn săn → bấm <b>💾 Lưu bộ lọc</b>.",
-    "3️⃣ Bot tự động kiểm tra kênh <code>t.me/LMEvents</code> mỗi 15 phút. Khớp bất kỳ bộ lọc nào đang bật (✅) → gửi nguyên ảnh sự kiện ngay!",
-    "",
-    "💡 <b>Quy tắc khớp trong 1 bộ lọc:</b>",
-    "• Chọn nhiều hình trong <b>cùng nhóm</b> = <b>HOẶC</b>.",
-    "• Chọn ở <b>cả Nhiệm vụ và Phần thưởng</b> = <b>VÀ</b>.",
-    "• Chuyển sang chế độ <b>🚫 Loại trừ</b> ở mục Nhiệm vụ để bỏ qua nhiệm vụ không thích.",
-  ].join("\n");
-
-  const kb = [];
-  if (origin) {
-    kb.push([{ text: "🎨 Mở giao diện hình ảnh", web_app: { url: `${origin}/app?tab=build` } }]);
-  }
-  kb.push([{ text: "⬅️ Quay lại bảng điều khiển", callback_data: "m:home" }]);
-
-  return { text, reply_markup: { inline_keyboard: kb } };
-}
-
-// ---------------------------------------------------------------------------
-// High-Performance Visual Telegram Mini App (60 FPS, Single Edge Sprite, Zero DOM Rebuild)
-// ---------------------------------------------------------------------------
-
-let _MINI_APP_HTML = null;
-
-function renderMiniAppHtml() {
-  if (_MINI_APP_HTML) return _MINI_APP_HTML;
-
-  const spriteUrl = `/sprite.webp?v=${SPRITE_VERSION}`;
-  const bootCatalog = {
-    tasks: TASKS.map((t) => ({ idx: t.idx, code: t.code, short: t.short })),
-    rewards: REWARDS.map((r) => ({ idx: r.idx, code: r.code, short: r.short, group: r.group })),
-    presets: PRESETS,
+function githubHeaders(token, hasJsonBody = false) {
+  const h = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": USER_AGENT,
+    "X-GitHub-Api-Version": "2022-11-28",
   };
-
-  // Precompute CSS percentage sprite coordinates (works cleanly at any rendered size)
-  // Tasks: 80x36 at x = idx * 82, y = 0 inside 572x201
-  // Rewards: 53x53 at x = (idx % 10) * 55, y = 38 + floor(idx / 10) * 55 inside 572x201
-  const taskBgW = ((SPRITE_W / 80) * 100).toFixed(4);
-  const taskBgH = ((SPRITE_H / 36) * 100).toFixed(4);
-  const rewBgW = ((SPRITE_W / 53) * 100).toFixed(4);
-  const rewBgH = ((SPRITE_H / 53) * 100).toFixed(4);
-
-  const spriteCssRules = [];
-  for (const t of TASKS) {
-    const px = (((t.idx * 82) / (SPRITE_W - 80)) * 100).toFixed(4);
-    spriteCssRules.push(`.sp-t-${t.idx}{background-position:${px}% 0%}`);
-  }
-  for (const r of REWARDS) {
-    const col = r.idx % 10;
-    const row = Math.floor(r.idx / 10);
-    const px = (((col * 55) / (SPRITE_W - 53)) * 100).toFixed(4);
-    const py = (((38 + row * 55) / (SPRITE_H - 53)) * 100).toFixed(4);
-    spriteCssRules.push(`.sp-r-${r.idx}{background-position:${px}% ${py}%}`);
-  }
-
-  _MINI_APP_HTML = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Hell composer</title>
-<link rel="preload" as="image" href="${spriteUrl}" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>
-  :root {
-    --outer: #f5f5f7;
-    --surface: #ffffff;
-    --group: #fafafa;
-    --border: #ececf1;
-    --border-strong: #dedee6;
-    --ink: #141418;
-    --ink-2: #5e5e68;
-    --muted: #9494a0;
-    --pill-bg: #f2f2f6;
-    --accent-grad: linear-gradient(115deg, #27157f 0%, #6d44d8 52%, #eb6ec8 100%);
-    --accent-seg-1: linear-gradient(115deg, #231173 0%, #4431b5 100%);
-    --accent-seg-2: linear-gradient(115deg, #5c6be0 0%, #e771ca 100%);
-    --accent-seg-3: linear-gradient(115deg, #e1487a 0%, #f472b6 100%);
-    --blush-track: #fcecf7;
-    --violet-ring: #6d44d8;
-    --violet-soft: #f6f3ff;
-    --rose-ring: #e1487a;
-    --rose-soft: #fff2f6;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--surface);
-    color: var(--ink);
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 13.5px;
-    line-height: 1.35;
-    -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
-  }
-  body { padding-bottom: 84px; }
-
-  @media (min-width: 580px) {
-    html, body { background: var(--outer); }
-    body { padding: 12px 12px 88px; }
-    .sheet {
-      max-width: 580px;
-      margin: 0 auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: 0 2px 12px rgba(18, 18, 28, 0.03);
-    }
-  }
-
-  /* Ultra-compact Sticky Header (~82px total including tabs) */
-  .sticky-top {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 8px 12px;
-  }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 7px;
-  }
-  .serif-title {
-    margin: 0;
-    font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
-    font-size: 23px;
-    font-weight: 400;
-    line-height: 1;
-    letter-spacing: -0.01em;
-    color: var(--ink);
-    white-space: nowrap;
-  }
-  .head-tools {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
-  }
-  .chip-btn {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink-2);
-    border-radius: 999px;
-    padding: 4px 9px;
-    font-size: 11.5px;
-    font-weight: 500;
-    font-family: inherit;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-  }
-  .chip-btn:active { background: var(--pill-bg); }
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #6d44d8;
-    display: inline-block;
-  }
-  .dot.paused { background: #c4c4ce; }
-
-  /* Compact Segmented Tabs */
-  .seg-wrap {
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 3px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 3px;
-  }
-  .seg-btn {
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--ink-2);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 6px 4px;
-    border-radius: 7px;
-    cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .seg-btn.active {
-    background: var(--surface);
-    color: var(--ink);
-    border-color: var(--border);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  }
-
-  .body-pad { padding: 10px 10px 4px; }
-
-  /* Compact Group Cards */
-  .group {
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 9px;
-    margin-bottom: 10px;
-  }
-  .group-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 7px;
-    padding: 0 2px;
-  }
-  .group-label {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--ink-2);
-  }
-  .link-btn {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    padding: 2px 4px;
-  }
-  .link-btn:active { color: var(--ink); }
-
-  .mini-seg {
-    display: inline-flex;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 2px;
-    gap: 2px;
-  }
-  .mini-seg button {
-    border: none;
-    background: transparent;
-    color: var(--ink-2);
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 2px 8px;
-    border-radius: 5px;
-    cursor: pointer;
-  }
-  .mini-seg button.inc-on { background: var(--violet-soft); color: var(--violet-ring); }
-  .mini-seg button.exc-on { background: var(--rose-soft); color: var(--rose-ring); }
-
-  /* Single Edge-Cached WebP Sprite */
-  .sp-t {
-    background-image: url("${spriteUrl}");
-    background-repeat: no-repeat;
-    background-size: ${taskBgW}% ${taskBgH}%;
-  }
-  .sp-r {
-    background-image: url("${spriteUrl}");
-    background-repeat: no-repeat;
-    background-size: ${rewBgW}% ${rewBgH}%;
-  }
-  ${spriteCssRules.join("\n  ")}
-
-  /* Responsive Task Banner Grid: 3 cols on modern phones, 2 on tiny screens, 4 on desktop */
-  .task-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
-    gap: 6px;
-  }
-  .task-card {
-    position: relative;
-    background: var(--surface);
-    border: 1.5px solid var(--border);
-    border-radius: 10px;
-    padding: 5px;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    user-select: none;
-    contain: layout style paint;
-  }
-  .task-card .art {
-    width: 100%;
-    aspect-ratio: 80 / 36;
-    border-radius: 6px;
-    border: 1px solid rgba(20, 20, 28, 0.08);
-  }
-  .task-card .lbl {
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--ink);
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-  }
-
-  /* Responsive Reward & Chest Icon Grid: 4-5 cols on phone, 6-7 on desktop */
-  .icon-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    gap: 6px;
-  }
-  .icon-card {
-    position: relative;
-    background: var(--surface);
-    border: 1.5px solid var(--border);
-    border-radius: 10px;
-    padding: 6px 3px 5px;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    user-select: none;
-    contain: layout style paint;
-  }
-  .icon-card .art {
-    width: 44px;
-    height: 44px;
-    border-radius: 7px;
-    border: 1px solid rgba(20, 20, 28, 0.08);
-  }
-  .icon-card .lbl {
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--ink-2);
-    text-align: center;
-    line-height: 1.15;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-
-  /* Selected States */
-  .sel-inc { border-color: var(--violet-ring) !important; background: var(--violet-soft) !important; }
-  .sel-inc .lbl { color: var(--ink); }
-  .sel-exc { border-color: var(--rose-ring) !important; background: var(--rose-soft) !important; }
-  .sel-exc .lbl { color: #9f1239; }
-  .badge {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
-    font-size: 9.5px;
-    font-weight: 600;
-    display: none;
-    align-items: center;
-    justify-content: center;
-  }
-  .sel-inc .badge { display: flex; background: var(--accent-grad); color: #fff; }
-  .sel-exc .badge { display: flex; background: var(--rose-ring); color: #fff; }
-
-  /* Compact Status Meter (shown on Active Rules tab below the list) */
-  .meter-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px;
-    margin-bottom: 10px;
-  }
-  .meter-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 4px;
-  }
-  .meter-pill {
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--ink-2);
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 2px 8px;
-  }
-  .meter-num {
-    font-family: "Instrument Serif", Georgia, serif;
-    font-size: 26px;
-    line-height: 1.05;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-    margin-bottom: 8px;
-  }
-  .meter-num span { color: var(--muted); font-size: 18px; }
-  .meter-bar {
-    height: 14px;
-    border-radius: 6px;
-    background: var(--blush-track);
-    display: flex;
-    overflow: hidden;
-    gap: 2px;
-    padding: 2px;
-  }
-  .meter-seg {
-    height: 100%;
-    border-radius: 4px;
-    transition: width 0.14s ease;
-  }
-  .meter-seg.t { background: var(--accent-seg-1); }
-  .meter-seg.r { background: var(--accent-seg-2); }
-  .meter-seg.x { background: var(--accent-seg-3); }
-
-  /* Rule Rows */
-  .row-stack { display: flex; flex-direction: column; gap: 7px; }
-  .rule-row {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 9px 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .rule-row.disabled { opacity: 0.54; }
-  .icon-tray {
-    min-width: 36px;
-    min-height: 36px;
-    max-width: 72px;
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 3px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-  .mini-t { width: 42px; height: 19px; border-radius: 4px; }
-  .mini-r { width: 24px; height: 24px; border-radius: 5px; }
-  .mini-exc { outline: 1.5px solid var(--rose-ring); opacity: 0.72; }
-  .row-body { min-width: 0; flex: 1; }
-  .row-title-line {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .row-title {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--ink);
-    word-break: break-word;
-  }
-  .tag-pill {
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--ink-2);
-    background: var(--pill-bg);
-    border-radius: 999px;
-    padding: 1px 6px;
-    white-space: nowrap;
-  }
-  .row-sub {
-    font-size: 11px;
-    color: var(--muted);
-    margin-top: 2px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .row-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-
-  .switch {
-    position: relative;
-    width: 38px;
-    height: 21px;
-    border-radius: 999px;
-    background: #e2e2ea;
-    border: none;
-    cursor: pointer;
-    padding: 0;
-    transition: background 0.14s ease;
-  }
-  .switch.on { background: var(--accent-grad); }
-  .switch::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-    transition: transform 0.14s ease;
-  }
-  .switch.on::after { transform: translateX(17px); }
-
-  .icon-btn {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-  }
-  .icon-btn:active { background: var(--rose-soft); color: var(--rose-ring); }
-
-  .preset-add {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink);
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .preset-add:active { background: var(--violet-soft); border-color: var(--violet-ring); color: var(--violet-ring); }
-
-  /* Compact Sticky Bottom Composer Bar with Integrated 6px Segmented Meter */
-  .bottom-bar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding: 7px 12px 10px;
-  }
-  .bottom-inner { max-width: 556px; margin: 0 auto; }
-  .mini-meter {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--blush-track);
-    display: flex;
-    overflow: hidden;
-    gap: 2px;
-    margin-bottom: 7px;
-  }
-  .mini-meter .meter-seg { border-radius: 999px; }
-  .bottom-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .preview-box { min-width: 0; flex: 1; }
-  .preview-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 10.5px;
-    color: var(--muted);
-  }
-  .preview-text {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .bottom-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .btn-clear {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink-2);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 8px 10px;
-    border-radius: 9px;
-    cursor: pointer;
-  }
-  .btn-primary {
-    border: none;
-    background: var(--accent-grad);
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 500;
-    padding: 8px 14px;
-    border-radius: 9px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .btn-primary:disabled { background: #e8e8ee; color: var(--muted); cursor: not-allowed; }
-
-  .toast {
-    position: fixed;
-    top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--ink);
-    color: #ffffff;
-    padding: 7px 13px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 500;
-    z-index: 99;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.14s ease;
-    max-width: 90%;
-    text-align: center;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
-  }
-  .toast.show { opacity: 1; }
-  .empty-box {
-    text-align: center;
-    padding: 20px 12px;
-    color: var(--muted);
-    background: var(--surface);
-    border: 1px dashed var(--border-strong);
-    border-radius: 12px;
-    font-size: 12.5px;
-  }
-  .hidden { display: none !important; }
-</style>
-</head>
-<body>
-  <div id="toast" class="toast"></div>
-
-  <div class="sheet">
-    <div class="sticky-top">
-      <div class="head">
-        <h1 class="serif-title">Hell composer</h1>
-        <div class="head-tools">
-          <span id="pausedTag" class="meter-pill hidden">Đang tạm dừng</span>
-          <button class="chip-btn" onclick="runTest()">Test</button>
-        </div>
-      </div>
-      <div class="seg-wrap">
-        <button id="tabBuild" class="seg-btn active" onclick="switchTab('build')">Tạo mới</button>
-        <button id="tabList" class="seg-btn" onclick="switchTab('list')">Đang cài (<span id="ruleCount">...</span>)</button>
-        <button id="tabPresets" class="seg-btn" onclick="switchTab('presets')">Mẫu nhanh</button>
-      </div>
-    </div>
-
-    <div class="body-pad">
-      <div id="errBox" class="empty-box hidden"></div>
-
-      <!-- TAB 1: VISUAL COMPOSER (icons start immediately!) -->
-      <div id="viewBuild">
-        <div class="group">
-          <div class="group-head">
-            <span class="group-label">Nhiệm vụ · trống = tất cả</span>
-            <div class="mini-seg">
-              <button id="modeInc" class="inc-on" onclick="setTaskMode('inc')">Nhận</button>
-              <button id="modeExc" onclick="setTaskMode('exc')">Loại trừ</button>
-            </div>
-          </div>
-          <div id="taskGrid" class="task-grid"></div>
-        </div>
-
-        <div class="group">
-          <div class="group-head">
-            <span class="group-label">Phần thưởng ưu tiên</span>
-          </div>
-          <div id="priorityGrid" class="icon-grid"></div>
-        </div>
-
-        <div class="group">
-          <div class="group-head">
-            <span class="group-label">Rương quái</span>
-          </div>
-          <div id="chestGrid" class="icon-grid"></div>
-        </div>
-      </div>
-
-      <!-- TAB 2: ACTIVE RULES -->
-      <div id="viewList" class="hidden">
-        <div class="group">
-          <div class="group-head">
-            <span class="group-label">Bộ lọc đang áp dụng</span>
-            <button class="link-btn" onclick="resetRules()">đặt lại mặc định</button>
-          </div>
-          <div id="ruleList" class="row-stack">
-            <div class="empty-box">Đang tải bộ lọc...</div>
-          </div>
-        </div>
-
-        <div class="meter-card">
-          <div class="meter-top">
-            <span class="group-label">Tình trạng bộ lọc</span>
-            <span id="lastPostInfo" class="meter-pill">Bài gần nhất: —</span>
-          </div>
-          <div class="meter-num"><b id="activeRatio">0</b> <span id="totalRatio">/ 0 đang bật</span></div>
-          <div class="meter-bar">
-            <div id="segActive" class="meter-seg t" style="width:0%"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 3: PRESETS -->
-      <div id="viewPresets" class="hidden">
-        <div class="group">
-          <div class="group-head">
-            <span class="group-label">Thêm nhanh 1 chạm</span>
-          </div>
-          <div id="presetList" class="row-stack"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- COMPACT STICKY BOTTOM COMPOSER BAR -->
-  <div id="bottomBar" class="bottom-bar">
-    <div class="bottom-inner">
-      <div class="mini-meter">
-        <div id="segT" class="meter-seg t" style="width:0%"></div>
-        <div id="segR" class="meter-seg r" style="width:0%"></div>
-        <div id="segX" class="meter-seg x" style="width:0%"></div>
-      </div>
-      <div class="bottom-row">
-        <div class="preview-box">
-          <div class="preview-meta">
-            <span id="meterPill">0 / 33 mục</span>
-          </div>
-          <div id="previewLine" class="preview-text">Chạm vào hình để bắt đầu chọn</div>
-        </div>
-        <div class="bottom-actions">
-          <button id="btnClear" class="btn-clear hidden" onclick="clearDraft()">Xóa</button>
-          <button id="btnSave" class="btn-primary" disabled onclick="saveDraft()">Lưu bộ lọc</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-<script>
-const CATALOG = ${JSON.stringify(bootCatalog)};
-CATALOG.byCode = {};
-CATALOG.tasks.forEach((t) => { t.kind = "t"; CATALOG.byCode[t.code] = t; });
-CATALOG.rewards.forEach((r) => { r.kind = "r"; CATALOG.byCode[r.code] = r; });
-
-const TRASH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
-
-const tg = window.Telegram?.WebApp;
-if (tg) {
-  tg.ready();
-  tg.expand();
-  try {
-    tg.setHeaderColor("#ffffff");
-    tg.setBackgroundColor("#ffffff");
-  } catch {}
+  if (hasJsonBody) h["Content-Type"] = "application/json";
+  return h;
 }
-
-let STATE = null;
-let TASK_MODE = "inc";
-let DRAFT = { incTasks: new Set(), excTasks: new Set(), incRewards: new Set() };
-let CURRENT_TAB = new URLSearchParams(location.search).get("tab") === "list" ? "list" : "build";
-let SAVING = false;
-
-const CARD_ELS = new Map();
-const BADGE_ELS = new Map();
-
-function haptic(type) {
-  try {
-    if (type === "selection") tg?.HapticFeedback?.selectionChanged();
-    else tg?.HapticFeedback?.notificationOccurred(type);
-  } catch {}
-}
-
-let toastTimer = null;
-function showToast(msg) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
-}
-
-async function api(path, body = null) {
-  const headers = { "X-Telegram-Init-Data": tg?.initData || "" };
-  const opts = { method: body ? "POST" : "GET", headers };
-  if (body) {
-    headers["Content-Type"] = "application/json";
-    opts.body = JSON.stringify(body);
-  }
-  const resp = await fetch(path, opts);
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok || data.ok === false) throw new Error(data.error || ("HTTP " + resp.status));
-  return data;
-}
-
-function initStaticDom() {
-  document.getElementById("taskGrid").innerHTML = CATALOG.tasks.map((t) =>
-    '<div class="task-card" data-code="' + t.code + '" onclick="toggleTask(\\'' + t.code + '\\')">' +
-      '<div class="badge">✓</div>' +
-      '<div class="art sp-t sp-t-' + t.idx + '"></div>' +
-      '<div class="lbl">' + t.short + '</div>' +
-    '</div>'
-  ).join("");
-
-  const mkIcon = (r) =>
-    '<div class="icon-card" data-code="' + r.code + '" onclick="toggleReward(\\'' + r.code + '\\')">' +
-      '<div class="badge">✓</div>' +
-      '<div class="art sp-r sp-r-' + r.idx + '"></div>' +
-      '<div class="lbl">' + r.short + '</div>' +
-    '</div>';
-
-  document.getElementById("priorityGrid").innerHTML =
-    CATALOG.rewards.filter((r) => r.group === "priority").map(mkIcon).join("");
-  document.getElementById("chestGrid").innerHTML =
-    CATALOG.rewards.filter((r) => r.group === "chest").map(mkIcon).join("");
-
-  document.querySelectorAll("[data-code]").forEach((el) => {
-    const code = el.getAttribute("data-code");
-    CARD_ELS.set(code, el);
-    BADGE_ELS.set(code, el.querySelector(".badge"));
-  });
-
-  document.getElementById("presetList").innerHTML = CATALOG.presets.map((p) => {
-    const it = CATALOG.byCode[p.icon];
-    const ico = it
-      ? (it.kind === "t"
-          ? '<span class="mini-t sp-t sp-t-' + it.idx + '"></span>'
-          : '<span class="mini-r sp-r sp-r-' + it.idx + '"></span>')
-      : "";
-    return '<div class="rule-row">' +
-      '<div class="icon-tray">' + ico + '</div>' +
-      '<div class="row-body">' +
-        '<div class="row-title">' + p.label + '</div>' +
-        '<div class="row-sub">' + p.expr + '</div>' +
-      '</div>' +
-      '<button class="preset-add" onclick="addPreset(\\'' + p.id + '\\')">Thêm</button>' +
-    '</div>';
-  }).join("");
-}
-
-function updateCardVisual(code) {
-  const el = CARD_ELS.get(code);
-  const badge = BADGE_ELS.get(code);
-  if (!el || !badge) return;
-  const isInc = DRAFT.incTasks.has(code) || DRAFT.incRewards.has(code);
-  const isExc = DRAFT.excTasks.has(code);
-  el.classList.toggle("sel-inc", isInc);
-  el.classList.toggle("sel-exc", isExc);
-  if (isExc) badge.textContent = "×";
-  else if (isInc) badge.textContent = "✓";
-}
-
-function buildDraftExpr() {
-  const incT = CATALOG.tasks.filter((t) => DRAFT.incTasks.has(t.code)).map((t) => t.code);
-  const excT = CATALOG.tasks.filter((t) => DRAFT.excTasks.has(t.code)).map((t) => t.code);
-  const incR = CATALOG.rewards.filter((r) => DRAFT.incRewards.has(r.code)).map((r) => r.code);
-  const parts = [];
-  if (incT.length) parts.push(incT.join("|"));
-  if (incR.length) parts.push(incR.join("|"));
-  if (!parts.length && excT.length) parts.push("*");
-  if (!parts.length) return null;
-  let expr = parts.join(" + ");
-  if (excT.length) expr += " " + excT.map((c) => "-" + c).join(" ");
-  return { expr, incT, excT, incR };
-}
-
-function updatePreviewAndMeter() {
-  const nT = DRAFT.incTasks.size;
-  const nR = DRAFT.incRewards.size;
-  const nX = DRAFT.excTasks.size;
-  const total = nT + nR + nX;
-
-  document.getElementById("meterPill").textContent = total ? ("Đã chọn " + total + " mục") : "0 mục đã chọn";
-  document.getElementById("btnClear").classList.toggle("hidden", total === 0);
-
-  const denom = Math.max(total, 6);
-  document.getElementById("segT").style.width = (nT ? Math.max(10, (nT / denom) * 100) : 0) + "%";
-  document.getElementById("segR").style.width = (nR ? Math.max(10, (nR / denom) * 100) : 0) + "%";
-  document.getElementById("segX").style.width = (nX ? Math.max(10, (nX / denom) * 100) : 0) + "%";
-
-  const built = buildDraftExpr();
-  const prevEl = document.getElementById("previewLine");
-  const btnSave = document.getElementById("btnSave");
-  if (!built) {
-    prevEl.textContent = "Chạm vào hình để bắt đầu chọn";
-    btnSave.disabled = true;
-    btnSave.textContent = "Lưu bộ lọc";
-  } else {
-    const segs = [];
-    if (built.incT.length) segs.push(built.incT.map((c) => CATALOG.byCode[c].short).join(" / "));
-    if (built.incR.length) segs.push(built.incR.map((c) => CATALOG.byCode[c].short).join(" / "));
-    let txt = segs.length ? segs.join(" + ") : "Mọi sự kiện";
-    if (built.excT.length) txt += " · trừ " + built.excT.map((c) => CATALOG.byCode[c].short).join(", ");
-    prevEl.textContent = txt;
-    btnSave.disabled = SAVING;
-    btnSave.textContent = SAVING ? "Đang lưu..." : "Lưu bộ lọc";
-  }
-}
-
-function switchTab(tab) {
-  CURRENT_TAB = tab;
-  document.getElementById("tabBuild").classList.toggle("active", tab === "build");
-  document.getElementById("tabList").classList.toggle("active", tab === "list");
-  document.getElementById("tabPresets").classList.toggle("active", tab === "presets");
-  document.getElementById("viewBuild").classList.toggle("hidden", tab !== "build");
-  document.getElementById("viewList").classList.toggle("hidden", tab !== "list");
-  document.getElementById("viewPresets").classList.toggle("hidden", tab !== "presets");
-  document.getElementById("bottomBar").classList.toggle("hidden", tab !== "build");
-  haptic("selection");
-}
-
-function setTaskMode(mode) {
-  TASK_MODE = mode;
-  document.getElementById("modeInc").className = mode === "inc" ? "inc-on" : "";
-  document.getElementById("modeExc").className = mode === "exc" ? "exc-on" : "";
-  haptic("selection");
-}
-
-function toggleTask(code) {
-  if (TASK_MODE === "inc") {
-    if (DRAFT.incTasks.has(code)) DRAFT.incTasks.delete(code);
-    else { DRAFT.incTasks.add(code); DRAFT.excTasks.delete(code); }
-  } else {
-    if (DRAFT.excTasks.has(code)) DRAFT.excTasks.delete(code);
-    else { DRAFT.excTasks.add(code); DRAFT.incTasks.delete(code); }
-  }
-  updateCardVisual(code);
-  updatePreviewAndMeter();
-  haptic("selection");
-}
-
-function toggleReward(code) {
-  if (DRAFT.incRewards.has(code)) DRAFT.incRewards.delete(code);
-  else DRAFT.incRewards.add(code);
-  updateCardVisual(code);
-  updatePreviewAndMeter();
-  haptic("selection");
-}
-
-function clearDraft() {
-  const touched = [...DRAFT.incTasks, ...DRAFT.excTasks, ...DRAFT.incRewards];
-  DRAFT = { incTasks: new Set(), excTasks: new Set(), incRewards: new Set() };
-  touched.forEach(updateCardVisual);
-  updatePreviewAndMeter();
-  haptic("selection");
-}
-
-function renderHeaderAndList() {
-  if (!STATE) return;
-  const totalCnt = STATE.rules.length;
-  const enabledCnt = STATE.rules.filter((r) => r.enabled).length;
-  document.getElementById("ruleCount").textContent = String(totalCnt);
-  document.getElementById("activeRatio").textContent = String(enabledCnt);
-  document.getElementById("totalRatio").textContent = "/ " + totalCnt + " đang bật";
-  document.getElementById("segActive").style.width = (totalCnt ? (enabledCnt / totalCnt) * 100 : 0) + "%";
-
-  document.getElementById("pausedTag").classList.toggle("hidden", !STATE.paused);
-
-  const lastId = STATE.last_checked?.post_id;
-  document.getElementById("lastPostInfo").textContent = lastId ? ("Bài gần nhất #" + lastId) : "Chưa kiểm tra";
-
-  const listEl = document.getElementById("ruleList");
-  if (!totalCnt) {
-    listEl.innerHTML = '<div class="empty-box">Chưa có bộ lọc nào. Chuyển sang <b>Tạo mới</b> để chọn hình.</div>';
-    return;
-  }
-
-  listEl.innerHTML = STATE.rules.map((r) => {
-    const iconBits = [];
-    let itemCount = 0;
-    (r.include || []).forEach((grp) => {
-      grp.forEach((code) => {
-        const it = CATALOG.byCode[code];
-        if (!it) return;
-        itemCount++;
-        if (iconBits.length < 4) {
-          iconBits.push(it.kind === "t"
-            ? '<span class="mini-t sp-t sp-t-' + it.idx + '"></span>'
-            : '<span class="mini-r sp-r sp-r-' + it.idx + '"></span>');
-        }
-      });
-    });
-    if (r.exclude && r.exclude.length) {
-      r.exclude.forEach((code) => {
-        const it = CATALOG.byCode[code];
-        if (!it) return;
-        itemCount++;
-        if (iconBits.length < 4) {
-          iconBits.push(it.kind === "t"
-            ? '<span class="mini-t mini-exc sp-t sp-t-' + it.idx + '"></span>'
-            : '<span class="mini-r mini-exc sp-r sp-r-' + it.idx + '"></span>');
-        }
-      });
-    }
-
-    const humanParts = (r.include || []).map((g) => g.includes("*") ? "Mọi sự kiện" : g.map((c) => CATALOG.byCode[c]?.short || c).join(" / "));
-    let title = humanParts.join(" + ");
-    if (r.exclude && r.exclude.length) {
-      title += " · trừ " + r.exclude.map((c) => CATALOG.byCode[c]?.short || c).join(", ");
-    }
-
-    return '<div class="rule-row' + (r.enabled ? '' : ' disabled') + '">' +
-      '<div class="icon-tray">' + (iconBits.join("") || '<span class="tag-pill">All</span>') + '</div>' +
-      '<div class="row-body">' +
-        '<div class="row-title-line">' +
-          '<span class="row-title">' + title + '</span>' +
-          '<span class="tag-pill">#' + r.id + '</span>' +
-        '</div>' +
-        '<div class="row-sub">' + r.expr + '</div>' +
-      '</div>' +
-      '<div class="row-right">' +
-        '<button class="icon-btn" onclick="deleteRule(' + r.id + ')" aria-label="Xóa">' + TRASH_SVG + '</button>' +
-        '<button class="switch' + (r.enabled ? ' on' : '') + '" onclick="toggleRule(' + r.id + ')" aria-label="Bật tắt"></button>' +
-      '</div>' +
-    '</div>';
-  }).join("");
-}
-
-let syncChain = Promise.resolve();
-function enqueueOptimistic(optimisticFn, payload) {
-  const prev = STATE ? JSON.parse(JSON.stringify(STATE)) : null;
-  if (optimisticFn && STATE) {
-    optimisticFn();
-    renderHeaderAndList();
-  }
-  haptic("selection");
-
-  syncChain = syncChain.then(async () => {
-    try {
-      const res = await api("/api/action", payload);
-      if (res.state) STATE = res.state;
-      renderHeaderAndList();
-      if (res.message) showToast(res.message);
-    } catch (err) {
-      if (prev) {
-        STATE = prev;
-        renderHeaderAndList();
-      }
-      showToast("Lỗi: " + err.message);
-      haptic("error");
-    }
-  });
-}
-
-async function saveDraft() {
-  const built = buildDraftExpr();
-  if (!built || SAVING) return;
-  SAVING = true;
-  updatePreviewAndMeter();
-  try {
-    const res = await api("/api/action", { type: "add_rule", expr: built.expr });
-    if (res.state) STATE = res.state;
-    renderHeaderAndList();
-    clearDraft();
-    switchTab("list");
-    if (res.message) showToast(res.message);
-    haptic("success");
-  } catch (err) {
-    showToast("Lỗi: " + err.message);
-    haptic("error");
-  } finally {
-    SAVING = false;
-    updatePreviewAndMeter();
-  }
-}
-
-function addPreset(id) { enqueueOptimistic(null, { type: "add_preset", id }); }
-function toggleRule(id) {
-  enqueueOptimistic(() => {
-    const r = STATE.rules.find((x) => x.id === id);
-    if (r) r.enabled = !r.enabled;
-  }, { type: "toggle_rule", id });
-}
-function deleteRule(id) {
-  enqueueOptimistic(() => {
-    STATE.rules = STATE.rules.filter((x) => x.id !== id);
-  }, { type: "delete_rule", id });
-}
-function resetRules() { enqueueOptimistic(null, { type: "reset_rules" }); }
-function runTest() {
-  showToast("Đang gửi yêu cầu kiểm tra...");
-  enqueueOptimistic(null, { type: "test_live" });
-}
-
-initStaticDom();
-switchTab(CURRENT_TAB);
-updatePreviewAndMeter();
-
-api("/api/state")
-  .then((data) => {
-    STATE = data.state;
-    renderHeaderAndList();
-  })
-  .catch((err) => {
-    const box = document.getElementById("errBox");
-    box.classList.remove("hidden");
-    box.innerHTML = "<b>" + err.message + "</b><br/><br/>Hãy mở giao diện này trực tiếp từ Telegram bot.";
-    document.getElementById("viewBuild").classList.add("hidden");
-    document.getElementById("viewList").classList.add("hidden");
-    document.getElementById("viewPresets").classList.add("hidden");
-    document.getElementById("bottomBar").classList.add("hidden");
-  });
-</script>
-</body>
-</html>`;
-  return _MINI_APP_HTML;
-}
-
-// ---------------------------------------------------------------------------
-// External API Helpers (GitHub Gist, GitHub Actions, Telegram Bot API)
-// ---------------------------------------------------------------------------
 
 async function gistLoad(env) {
   const resp = await fetch(`https://api.github.com/gists/${env.GIST_ID}`, {
-    headers: {
-      Authorization: `Bearer ${env.GIST_TOKEN}`,
-      Accept: "application/vnd.github+json",
-      "User-Agent": "hell-event-worker/3.1",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
+    headers: githubHeaders(env.GIST_TOKEN),
   });
   if (!resp.ok) throw new Error(`Gist read failed: HTTP ${resp.status}`);
   const data = await resp.json();
@@ -1538,18 +142,29 @@ async function gistLoad(env) {
 async function gistSave(env, state) {
   const resp = await fetch(`https://api.github.com/gists/${env.GIST_ID}`, {
     method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${env.GIST_TOKEN}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-      "User-Agent": "hell-event-worker/3.1",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
+    headers: githubHeaders(env.GIST_TOKEN, true),
     body: JSON.stringify({
       files: { [GIST_FILENAME]: { content: JSON.stringify(state, null, 2) + "\n" } },
     }),
   });
   if (!resp.ok) throw new Error(`Gist write failed: HTTP ${resp.status}`);
+}
+
+async function triggerGitHubWorkflow(env, mode = "live") {
+  const ghToken = (env.GITHUB_TOKEN || env.GH_TOKEN || "").trim();
+  if (!ghToken) throw new Error("Missing GITHUB_TOKEN / GH_TOKEN");
+  const repoPath = resolveRepoPath(env);
+  const workflow = (env.GITHUB_WORKFLOW || "hell.yml").trim();
+  const ref = (env.GITHUB_REF || "main").trim();
+  const resp = await fetch(
+    `https://api.github.com/repos/${repoPath}/actions/workflows/${workflow}/dispatches`,
+    {
+      method: "POST",
+      headers: githubHeaders(ghToken, true),
+      body: JSON.stringify({ ref, inputs: { mode } }),
+    }
+  );
+  if (!resp.ok) throw new Error(`GitHub workflow dispatch failed (HTTP ${resp.status})`);
 }
 
 async function tgCall(env, method, body) {
@@ -1560,9 +175,7 @@ async function tgCall(env, method, body) {
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok || !data.ok) {
-    if (data?.description && data.description.includes("message is not modified")) {
-      return data;
-    }
+    if (data?.description && data.description.includes("message is not modified")) return data;
     throw new Error(`Telegram ${method} failed (HTTP ${resp.status})`);
   }
   return data;
@@ -1595,39 +208,106 @@ async function tgAnswerCallback(env, callbackQueryId, text = "") {
   return tgCall(env, "answerCallbackQuery", body).catch(() => {});
 }
 
-function resolveRepoPath(env) {
-  const repo = (env.GITHUB_REPO || "").trim();
-  const owner = (env.GITHUB_OWNER || "").trim();
-  if (repo.includes("/")) return repo;
-  if (owner && repo) return `${owner}/${repo}`;
-  throw new Error("Missing GITHUB_REPO (expected 'owner/repo')");
+// ---------------------------------------------------------------------------
+// Bilingual Chat Views
+// ---------------------------------------------------------------------------
+
+function renderHomeView(state, origin) {
+  const en = normalizeLang(state.lang) === "en";
+  const enabledCnt = state.rules.filter((r) => r.enabled).length;
+  const statusBadge = state.paused
+    ? (en ? "⏸️ <b>Paused</b>" : "⏸️ <b>Đang tạm dừng</b>")
+    : (en ? "🟢 <b>Active</b>" : "🟢 <b>Đang hoạt động</b>");
+  const lastPost = state.last_checked?.post_id ? `#${state.last_checked.post_id}` : (en ? "none" : "chưa có");
+
+  const lines = [
+    en ? "<b>HELL EVENT CONTROL PANEL</b>" : "<b>BẢNG ĐIỀU KHIỂN HELL EVENT</b>",
+    "━━━━━━━━━━━━━━━━━━━━",
+    en ? `Status: ${statusBadge}` : `Trạng thái: ${statusBadge}`,
+    en ? `Active rules: <b>${enabledCnt}/${state.rules.length}</b>` : `Bộ lọc đang bật: <b>${enabledCnt}/${state.rules.length}</b>`,
+    en ? `Latest #Hell: <code>${lastPost}</code>` : `Bài #Hell gần nhất: <code>${lastPost}</code>`,
+    "",
+    en ? "<b>Current filters:</b>" : "<b>Danh sách bộ lọc hiện tại:</b>",
+  ];
+
+  if (!state.rules.length) {
+    lines.push(en ? "<i>(No filters configured)</i>" : "<i>(Chưa có bộ lọc nào)</i>");
+  } else {
+    for (const r of state.rules) {
+      const icon = r.enabled ? "✅" : "⬜";
+      lines.push(`${icon} <b>#${r.id}.</b> ${escHtml(describeRuleHuman(r, state.lang))}`);
+    }
+  }
+
+  const keyboard = [];
+  if (origin) {
+    keyboard.push([{
+      text: en ? "Open visual filter composer" : "Mở giao diện chọn bằng hình ảnh",
+      web_app: { url: `${origin}/app?tab=build` },
+    }]);
+    keyboard.push([{
+      text: en ? "Manage active filters" : "Quản lý bộ lọc đang cài",
+      web_app: { url: `${origin}/app?tab=list` },
+    }]);
+  }
+  keyboard.push([
+    { text: en ? "Test latest #Hell" : "Test #Hell gần nhất", callback_data: "m:test" },
+    { text: en ? "Refresh" : "Làm mới", callback_data: "m:home" },
+  ]);
+  keyboard.push([
+    { text: en ? "Switch to Tiếng Việt" : "Switch to English", callback_data: "m:lang" },
+    { text: en ? "Help" : "Hướng dẫn", callback_data: "m:help" },
+  ]);
+
+  return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
 }
 
-async function triggerGitHubWorkflow(env, mode = "live") {
-  const ghToken = (env.GITHUB_TOKEN || env.GH_TOKEN || "").trim();
-  if (!ghToken) throw new Error("Missing GITHUB_TOKEN / GH_TOKEN");
-  const repoPath = resolveRepoPath(env);
-  const workflow = (env.GITHUB_WORKFLOW || "hell.yml").trim();
-  const ref = (env.GITHUB_REF || "main").trim();
-  const resp = await fetch(
-    `https://api.github.com/repos/${repoPath}/actions/workflows/${workflow}/dispatches`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${ghToken}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json",
-        "User-Agent": "hell-event-worker/3.1",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      body: JSON.stringify({ ref, inputs: { mode } }),
-    }
-  );
-  if (!resp.ok) throw new Error(`GitHub workflow dispatch failed (HTTP ${resp.status})`);
+function renderHelpView(state, origin) {
+  const en = normalizeLang(state.lang) === "en";
+  const text = en
+    ? [
+        "<b>QUICK GUIDE</b>",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "1. Tap the <b>Filters</b> button (bottom-left) to open the visual icon composer.",
+        "2. Tap any <b>Task</b>, <b>Priority Reward</b>, or <b>Monster Chest</b> icon → tap <b>Save filter</b>.",
+        "3. Every 15 minutes the bot scans <code>t.me/LMEvents</code>. If a <code>#Hell</code> post matches any enabled rule, you receive the event image immediately.",
+        "",
+        "<b>Matching logic:</b>",
+        "• Multiple icons in the same group = <b>OR</b>.",
+        "• Both Task and Reward selected = <b>AND</b>.",
+        "• Switch Tasks to <b>Exclude</b> to skip unwanted tasks.",
+        "",
+        "<b>Commands:</b> <code>/menu</code> · <code>/test</code> · <code>/lang en|vi</code> · <code>/pause</code> · <code>/resume</code>",
+      ].join("\n")
+    : [
+        "<b>HƯỚNG DẪN NHANH</b>",
+        "━━━━━━━━━━━━━━━━━━━━",
+        "1. Bấm nút <b>Bộ lọc</b> (góc dưới trái) để mở giao diện chọn bằng hình icon game.",
+        "2. Chạm trực tiếp vào <b>Nhiệm vụ</b>, <b>Phần thưởng</b> hoặc <b>Rương quái</b> → bấm <b>Lưu bộ lọc</b>.",
+        "3. Mỗi 15 phút bot tự quét <code>t.me/LMEvents</code>. Khớp bất kỳ bộ lọc nào đang bật → gửi ngay ảnh sự kiện!",
+        "",
+        "<b>Quy tắc khớp:</b>",
+        "• Chọn nhiều hình trong cùng nhóm = <b>HOẶC</b>.",
+        "• Chọn cả Nhiệm vụ lẫn Phần thưởng = <b>VÀ</b>.",
+        "• Chuyển Nhiệm vụ sang <b>Loại trừ</b> để bỏ qua nhiệm vụ không thích.",
+        "",
+        "<b>Lệnh nhanh:</b> <code>/menu</code> · <code>/test</code> · <code>/lang vi|en</code> · <code>/pause</code> · <code>/resume</code>",
+      ].join("\n");
+
+  const kb = [];
+  if (origin) {
+    kb.push([{
+      text: en ? "Open visual composer" : "Mở giao diện hình ảnh",
+      web_app: { url: `${origin}/app?tab=build` },
+    }]);
+  }
+  kb.push([{ text: en ? "Back to dashboard" : "Quay lại bảng điều khiển", callback_data: "m:home" }]);
+
+  return { text, reply_markup: { inline_keyboard: kb } };
 }
 
 // ---------------------------------------------------------------------------
-// Handlers: Slash Commands, Inline Callbacks & Mini App API
+// Command, Callback & Mini App Action Handlers
 // ---------------------------------------------------------------------------
 
 async function handleTextCommand(env, text, origin) {
@@ -1639,38 +319,48 @@ async function handleTextCommand(env, text, origin) {
   const cmd = rawCmd.split("@")[0].toLowerCase();
   const arg = firstSpace === -1 ? "" : trimmed.slice(firstSpace + 1).trim();
 
+  const state = await gistLoad(env);
+  const en = state.lang === "en";
+
   if (cmd === "/menu" || cmd === "/start" || cmd === "/filters" || cmd === "/list" || cmd === "/status" || cmd === "/catalog") {
-    const state = await gistLoad(env);
     await tgSendView(env, renderHomeView(state, origin));
     return;
   }
 
   if (cmd === "/help") {
-    await tgSendView(env, renderHelpView(origin));
+    await tgSendView(env, renderHelpView(state, origin));
     return;
   }
 
   if (cmd === "/test") {
     await tgCall(env, "sendMessage", {
       chat_id: env.TELEGRAM_CHAT_ID,
-      text: "🧪 Đang kiểm tra bài #Hell gần nhất (~20–30 giây)...",
+      text: en ? "Testing the latest #Hell post (~20–30s)..." : "Đang kiểm tra bài #Hell gần nhất (~20–30 giây)...",
     });
     await triggerGitHubWorkflow(env, "test-live");
     return;
   }
 
-  const state = await gistLoad(env);
   let mutated = false;
   let notice = "";
 
-  if (cmd === "/add") {
+  if (cmd === "/lang") {
+    const target = arg.toLowerCase();
+    if (target === "en" || target === "vi") {
+      state.lang = target;
+      mutated = true;
+      notice = target === "en" ? "Language switched to English." : "Đã chuyển sang Tiếng Việt.";
+    } else {
+      notice = en ? "Usage: /lang en or /lang vi" : "Cú pháp: /lang vi hoặc /lang en";
+    }
+  } else if (cmd === "/add") {
     try {
-      const parsed = parseRuleExpr(arg);
+      const parsed = parseRuleExpr(arg, state.lang);
       const res = addRuleToState(state, parsed);
       mutated = Boolean(res.mutated);
       notice = res.toast;
     } catch (err) {
-      await tgCall(env, "sendMessage", { chat_id: env.TELEGRAM_CHAT_ID, text: `❌ ${err.message}` });
+      await tgCall(env, "sendMessage", { chat_id: env.TELEGRAM_CHAT_ID, text: err.message });
       return;
     }
   } else if (cmd === "/del" || cmd === "/remove") {
@@ -1679,7 +369,9 @@ async function handleTextCommand(env, text, origin) {
       const before = state.rules.length;
       state.rules = state.rules.filter((r) => r.id !== target);
       mutated = state.rules.length !== before;
-      notice = mutated ? `🗑️ Đã xóa bộ lọc #${target}` : `❌ Không tìm thấy bộ lọc #${target}`;
+      notice = mutated
+        ? (en ? `Deleted rule #${target}.` : `Đã xóa bộ lọc #${target}.`)
+        : (en ? `Rule #${target} not found.` : `Không tìm thấy bộ lọc #${target}.`);
     }
   } else if (cmd === "/on" || cmd === "/off") {
     if (/^\d+$/.test(arg)) {
@@ -1687,27 +379,29 @@ async function handleTextCommand(env, text, origin) {
       if (rule) {
         rule.enabled = cmd === "/on";
         mutated = true;
-        notice = `✅ Đã ${rule.enabled ? "bật" : "tắt"} bộ lọc #${rule.id}`;
+        notice = rule.enabled
+          ? (en ? `Enabled rule #${rule.id}.` : `Đã bật bộ lọc #${rule.id}.`)
+          : (en ? `Disabled rule #${rule.id}.` : `Đã tắt bộ lọc #${rule.id}.`);
       }
     }
   } else if (cmd === "/pause") {
     state.paused = true;
     mutated = true;
-    notice = "⏸️ Đã tạm dừng thông báo";
+    notice = en ? "Notifications paused." : "Đã tạm dừng thông báo.";
   } else if (cmd === "/resume") {
     state.paused = false;
     mutated = true;
-    notice = "▶️ Đã bật lại thông báo";
+    notice = en ? "Notifications resumed." : "Đã bật lại thông báo.";
   } else if (cmd === "/reset") {
     state.rules = defaultState().rules;
     state.paused = false;
     mutated = true;
-    notice = "🔄 Đã khôi phục mặc định";
+    notice = en ? "Reset to default filter (Artifact)." : "Đã khôi phục mặc định (Cổ vật).";
   }
 
   if (mutated) await gistSave(env, state);
   const view = renderHomeView(state, origin);
-  if (notice) view.text = `${escHtml(notice)}\n\n${view.text}`;
+  if (notice) view.text = `<i>${escHtml(notice)}</i>\n\n${view.text}`;
   await tgSendView(env, view);
 }
 
@@ -1720,28 +414,29 @@ async function handleCallback(env, cb, origin) {
     await tgAnswerCallback(env, cbId);
     return;
   }
+
+  if (data === "m:test") {
+    await tgAnswerCallback(env, cbId, "Testing latest #Hell (~25s)...");
+    await triggerGitHubWorkflow(env, "test-live");
+    return;
+  }
+
+  const state = await gistLoad(env);
   if (data === "m:home") {
-    const state = await gistLoad(env);
-    await tgAnswerCallback(env, cbId, "Đã làm mới");
+    await tgAnswerCallback(env, cbId, state.lang === "en" ? "Refreshed" : "Đã làm mới");
     await tgEditView(env, msgId, renderHomeView(state, origin));
     return;
   }
   if (data === "m:help") {
     await tgAnswerCallback(env, cbId);
-    await tgEditView(env, msgId, renderHelpView(origin));
+    await tgEditView(env, msgId, renderHelpView(state, origin));
     return;
   }
-  if (data === "m:pause") {
-    const state = await gistLoad(env);
-    state.paused = !state.paused;
+  if (data === "m:lang") {
+    state.lang = state.lang === "en" ? "vi" : "en";
     await gistSave(env, state);
-    await tgAnswerCallback(env, cbId, state.paused ? "⏸️ Đã tạm dừng bot" : "▶️ Đã bật lại bot");
+    await tgAnswerCallback(env, cbId, state.lang === "en" ? "Switched to English" : "Đã chuyển sang Tiếng Việt");
     await tgEditView(env, msgId, renderHomeView(state, origin));
-    return;
-  }
-  if (data === "m:test") {
-    await tgAnswerCallback(env, cbId, "🧪 Đang kiểm tra #Hell gần nhất (~25s)...");
-    await triggerGitHubWorkflow(env, "test-live");
     return;
   }
   await tgAnswerCallback(env, cbId);
@@ -1751,49 +446,53 @@ async function handleApiAction(env, body) {
   const type = body?.type;
   if (type === "test_live") {
     await triggerGitHubWorkflow(env, "test-live");
-    return { ok: true, message: "🧪 Đã gửi test — ảnh sẽ về chat sau ~25s!" };
+    return { ok: true, message: "Test triggered (~25s)" };
   }
 
   const state = await gistLoad(env);
+  const en = state.lang === "en";
   let mutated = false;
   let message = "";
 
-  if (type === "add_rule") {
-    const parsed = parseRuleExpr(body.expr || "");
+  if (type === "set_lang") {
+    const nextLang = normalizeLang(body.lang);
+    state.lang = nextLang;
+    mutated = true;
+    message = nextLang === "en" ? "Switched to English" : "Đã chuyển sang Tiếng Việt";
+  } else if (type === "add_rule") {
+    const parsed = parseRuleExpr(body.expr || "", state.lang);
     const res = addRuleToState(state, parsed);
     mutated = Boolean(res.mutated);
     message = res.toast;
   } else if (type === "add_preset") {
     const preset = PRESETS.find((p) => p.id === body.id);
-    if (!preset) throw new Error("Mẫu không tồn tại");
-    const parsed = parseRuleExpr(preset.expr);
+    if (!preset) throw new Error(en ? "Preset not found" : "Mẫu không tồn tại");
+    const parsed = parseRuleExpr(preset.expr, state.lang);
     const res = addRuleToState(state, parsed);
     mutated = Boolean(res.mutated);
     message = res.toast;
   } else if (type === "toggle_rule") {
     const rule = state.rules.find((r) => r.id === Number(body.id));
-    if (!rule) throw new Error("Không tìm thấy bộ lọc");
+    if (!rule) throw new Error(en ? "Rule not found" : "Không tìm thấy bộ lọc");
     rule.enabled = !rule.enabled;
     mutated = true;
-    message = rule.enabled ? `✅ Đã bật #${rule.id}` : `⬜ Đã tắt #${rule.id}`;
+    message = rule.enabled
+      ? (en ? `Enabled #${rule.id}` : `Đã bật #${rule.id}`)
+      : (en ? `Disabled #${rule.id}` : `Đã tắt #${rule.id}`);
   } else if (type === "delete_rule") {
     const target = Number(body.id);
     const before = state.rules.length;
     state.rules = state.rules.filter((r) => r.id !== target);
-    if (state.rules.length === before) throw new Error("Không tìm thấy bộ lọc");
+    if (state.rules.length === before) throw new Error(en ? "Rule not found" : "Không tìm thấy bộ lọc");
     mutated = true;
-    message = `🗑️ Đã xóa #${target}`;
+    message = en ? `Deleted #${target}` : `Đã xóa #${target}`;
   } else if (type === "reset_rules") {
     state.rules = defaultState().rules;
     state.paused = false;
     mutated = true;
-    message = "🔄 Đã khôi phục mặc định (Cổ vật)";
-  } else if (type === "toggle_pause") {
-    state.paused = !state.paused;
-    mutated = true;
-    message = state.paused ? "⏸️ Đã tạm dừng bot" : "🟢 Đã bật lại bot";
+    message = en ? "Reset to default (Artifact)" : "Đã khôi phục mặc định (Cổ vật)";
   } else {
-    throw new Error("Thao tác không hợp lệ");
+    throw new Error(en ? "Unsupported action" : "Thao tác không hợp lệ");
   }
 
   if (mutated) await gistSave(env, state);
@@ -1801,7 +500,7 @@ async function handleApiAction(env, body) {
 }
 
 // ---------------------------------------------------------------------------
-// Cloudflare Worker Entrypoint
+// Cloudflare Worker Export
 // ---------------------------------------------------------------------------
 
 export default {
@@ -1813,7 +512,6 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // 1. Edge-cached WebP sprite sheet for all 33 game icons (1 tiny request, cached 1 year)
     if (url.pathname === "/sprite.webp" && request.method === "GET") {
       return new Response(getSpriteBytes(), {
         status: 200,
@@ -1824,7 +522,6 @@ export default {
       });
     }
 
-    // 2. Visual Telegram Mini App UI (short 30s cache for fast UI updates)
     if (url.pathname === "/app" && request.method === "GET") {
       return new Response(renderMiniAppHtml(), {
         status: 200,
@@ -1835,15 +532,11 @@ export default {
       });
     }
 
-    // 3. Authenticated Mini App APIs
     if (url.pathname === "/api/state" && request.method === "GET") {
       const auth = await verifyWebAppInitData(request.headers.get("X-Telegram-Init-Data"), env);
       if (!auth.ok) return Response.json({ ok: false, error: auth.reason }, { status: 403 });
       const state = await gistLoad(env);
-      return Response.json(
-        { ok: true, state },
-        { headers: { "Cache-Control": "no-store" } }
-      );
+      return Response.json({ ok: true, state }, { headers: { "Cache-Control": "no-store" } });
     }
 
     if (url.pathname === "/api/action" && request.method === "POST") {
@@ -1858,7 +551,6 @@ export default {
       }
     }
 
-    // 4. One-time setup: Webhook + Commands + Direct Mini App Menu Button
     if (url.pathname === "/setup" && request.method === "POST") {
       const provided = request.headers.get("X-Setup-Secret") || "";
       if (!env.WEBHOOK_SECRET || !timingSafeEqual(provided, env.WEBHOOK_SECRET)) {
@@ -1877,7 +569,7 @@ export default {
         chat_id: Number(env.TELEGRAM_CHAT_ID),
         menu_button: {
           type: "web_app",
-          text: "🎨 Bộ lọc",
+          text: "Filters",
           web_app: { url: appUrl },
         },
       });
@@ -1886,11 +578,10 @@ export default {
         webhook: webhookUrl,
         mini_app: appUrl,
         commands: BOT_COMMANDS.length,
-        menu_button: "🎨 Bộ lọc (Mini App)",
+        menu_button: "Filters (Mini App)",
       });
     }
 
-    // 5. Telegram Webhook
     if (url.pathname === "/webhook" && request.method === "POST") {
       const secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
       if (!env.WEBHOOK_SECRET || !timingSafeEqual(secret, env.WEBHOOK_SECRET)) {
@@ -1910,7 +601,7 @@ export default {
           ctx.waitUntil(
             handleCallback(env, cb, url.origin).catch((err) => {
               console.error("Callback error:", err.message);
-              return tgAnswerCallback(env, cb.id, `⚠️ Lỗi: ${err.message}`);
+              return tgAnswerCallback(env, cb.id, `Error: ${err.message}`);
             })
           );
         }
@@ -1924,7 +615,7 @@ export default {
             console.error("Command error:", err.message);
             return tgCall(env, "sendMessage", {
               chat_id: env.TELEGRAM_CHAT_ID,
-              text: `⚠️ Lỗi xử lý lệnh: ${err.message}`,
+              text: `Command error: ${err.message}`,
             }).catch(() => {});
           })
         );

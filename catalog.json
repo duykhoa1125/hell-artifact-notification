@@ -1,386 +1,323 @@
 {
-  "version": 2,
+  "version": 3,
   "tasks": [
     {
       "code": "research",
       "name": "Nghiên cứu (Research)",
+      "name_vi": "Nghiên cứu",
+      "name_en": "Research",
       "template": "templates/tasks/research.png",
-      "aliases": [
-        "nghiencuu",
-        "nc",
-        "res",
-        "b01"
-      ]
+      "aliases": ["nghiencuu", "nc", "res", "b01"]
     },
     {
       "code": "merging",
       "name": "Ghép Khế Ước (Merging Pacts)",
+      "name_vi": "Ghép Khế Ước",
+      "name_en": "Merging Pacts",
       "template": "templates/tasks/merging.png",
-      "aliases": [
-        "pact",
-        "pacts",
-        "ghep",
-        "tinhlinh",
-        "merge",
-        "b02"
-      ]
+      "aliases": ["pact", "pacts", "ghep", "tinhlinh", "merge", "b02"]
     },
     {
       "code": "training",
       "name": "Luyện lính (Training)",
+      "name_vi": "Luyện lính",
+      "name_en": "Training",
       "template": "templates/tasks/training.png",
-      "aliases": [
-        "train",
-        "linh",
-        "luyenlinh",
-        "luyen",
-        "b03"
-      ]
+      "aliases": ["train", "linh", "luyenlinh", "luyen", "b03"]
     },
     {
       "code": "labyrinth",
       "name": "Mê cung (Labyrinth)",
+      "name_vi": "Mê cung",
+      "name_en": "Labyrinth",
       "template": "templates/tasks/labyrinth.png",
-      "aliases": [
-        "lab",
-        "mecung",
-        "b04"
-      ]
+      "aliases": ["lab", "mecung", "b04"]
     },
     {
       "code": "tycoon",
       "name": "Trùm Vương Quốc (Tycoon)",
+      "name_vi": "Tycoon",
+      "name_en": "Tycoon",
       "template": "templates/tasks/tycoon.png",
-      "aliases": [
-        "trum",
-        "tyc",
-        "b05"
-      ]
+      "aliases": ["trum", "tyc", "b05"]
     },
     {
       "code": "artifact",
       "name": "Cổ vật (Artifact)",
+      "name_vi": "Cổ vật",
+      "name_en": "Artifact",
       "template": "templates/tasks/artifact.png",
-      "aliases": [
-        "covat",
-        "art",
-        "cv",
-        "b06"
-      ]
+      "aliases": ["covat", "art", "cv", "b06"]
     },
     {
       "code": "hunt",
       "name": "Săn quái (Monster Hunt)",
+      "name_vi": "Săn quái",
+      "name_en": "Monster Hunt",
       "template": "templates/tasks/hunt.png",
-      "aliases": [
-        "monster",
-        "monster_hunt",
-        "sanquai",
-        "quai",
-        "b07"
-      ]
+      "aliases": ["monster", "monster_hunt", "sanquai", "quai", "b07"]
     }
   ],
   "rewards": [
     {
       "code": "watcher",
       "name": "Huy hiệu Watcher",
+      "name_vi": "Watcher",
+      "name_en": "Watcher",
       "group": "priority",
       "hashtag": "#Watcher",
       "template": "templates/rewards/watcher.png",
-      "aliases": [
-        "nguoigiamho",
-        "r11"
-      ]
+      "aliases": ["nguoigiamho", "r11"]
     },
     {
       "code": "chaos_dragon",
       "name": "Huy hiệu Chaos Dragon",
+      "name_vi": "Chaos Dragon",
+      "name_en": "Chaos Dragon",
       "group": "priority",
       "hashtag": "#ChaosDragon",
       "template": "templates/rewards/chaos_dragon.png",
-      "aliases": [
-        "chaos",
-        "dragon",
-        "rong",
-        "r23"
-      ]
+      "aliases": ["chaos", "dragon", "rong", "r23"]
     },
     {
       "code": "brilliant_orb",
       "name": "Ngọc Tài Năng Rực Rỡ (Brilliant Orb)",
+      "name_vi": "Ngọc Rực Rỡ",
+      "name_en": "Brilliant Orb",
       "group": "priority",
       "hashtag": "#BrilliantOrb",
       "template": "templates/rewards/brilliant_orb.png",
-      "aliases": [
-        "brilliant",
-        "ngocvang",
-        "borb",
-        "r20"
-      ]
+      "aliases": ["brilliant", "ngocvang", "borb", "r20"]
     },
     {
       "code": "chaos_core",
       "name": "Lõi Hỗn Mang (Chaos Core)",
+      "name_vi": "Lõi Hỗn Mang",
+      "name_en": "Chaos Core",
       "group": "priority",
       "hashtag": "#ChaosCore",
       "template": "templates/rewards/chaos_core.png",
-      "aliases": [
-        "core",
-        "loi",
-        "r26"
-      ]
+      "aliases": ["core", "loi", "r26"]
     },
     {
       "code": "bright_orb",
       "name": "Ngọc Tài Năng Sáng (Bright Orb)",
+      "name_vi": "Ngọc Sáng",
+      "name_en": "Bright Orb",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/bright_orb.png",
-      "aliases": [
-        "bright",
-        "ngocxanh",
-        "r12"
-      ]
+      "aliases": ["bright", "ngocxanh", "r12"]
     },
     {
       "code": "talent_orb",
       "name": "Ngọc Tài Năng thường (Talent Orb)",
+      "name_vi": "Ngọc thường",
+      "name_en": "Talent Orb",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/talent_orb.png",
-      "aliases": [
-        "orb",
-        "ngocth",
-        "r01"
-      ]
+      "aliases": ["orb", "ngocth", "r01"]
     },
     {
       "code": "artifact_coin",
       "name": "Xu Cổ Vật đỏ (Artifact Coin)",
+      "name_vi": "Xu Cổ Vật",
+      "name_en": "Artifact Coin",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/artifact_coin.png",
-      "aliases": [
-        "xucovat",
-        "rcoin",
-        "r14"
-      ]
+      "aliases": ["xucovat", "rcoin", "r14"]
     },
     {
       "code": "artifact_book",
       "name": "Sách Cổ Vật (Artifact Book)",
+      "name_vi": "Sách Cổ Vật",
+      "name_en": "Artifact Book",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/artifact_book.png",
-      "aliases": [
-        "sachcovat",
-        "abook",
-        "r24"
-      ]
+      "aliases": ["sachcovat", "abook", "r24"]
     },
     {
       "code": "artifact_brush",
       "name": "Chổi Cổ Vật (Artifact Brush)",
+      "name_vi": "Chổi Cổ Vật",
+      "name_en": "Artifact Brush",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/artifact_brush.png",
-      "aliases": [
-        "choi",
-        "brush",
-        "r25"
-      ]
+      "aliases": ["choi", "brush", "r25"]
     },
     {
       "code": "lucky_token",
       "name": "Xu May Mắn (Lucky Token)",
+      "name_vi": "Xu May Mắn",
+      "name_en": "Lucky Token",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/lucky_token.png",
-      "aliases": [
-        "token",
-        "xumayman",
-        "r07"
-      ]
+      "aliases": ["token", "xumayman", "r07"]
     },
     {
       "code": "holy_star",
       "name": "Sao Thánh (Holy Star)",
+      "name_vi": "Sao Thánh",
+      "name_en": "Holy Star",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/holy_star.png",
-      "aliases": [
-        "star",
-        "saothanh",
-        "r09"
-      ]
+      "aliases": ["star", "saothanh", "r09"]
     },
     {
       "code": "exp_elixir",
       "name": "Bình EXP Tinh Linh",
+      "name_vi": "Bình EXP",
+      "name_en": "EXP Elixir",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/exp_elixir.png",
-      "aliases": [
-        "exp",
-        "elixir",
-        "r06"
-      ]
+      "aliases": ["exp", "elixir", "r06"]
     },
     {
       "code": "jewel_chest",
       "name": "Rương Ngọc (Jewel Chest)",
+      "name_vi": "Rương Ngọc",
+      "name_en": "Jewel Chest",
       "group": "priority",
       "hashtag": null,
       "template": "templates/rewards/jewel_chest.png",
-      "aliases": [
-        "jewel",
-        "ruongngoc",
-        "r22"
-      ]
+      "aliases": ["jewel", "ruongngoc", "r22"]
     },
     {
       "code": "chest_r02",
       "name": "Rương Quái R02 (đầu lâu lửa)",
+      "name_vi": "Rương R02",
+      "name_en": "Chest R02",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r02.png",
-      "aliases": [
-        "r02"
-      ]
+      "aliases": ["r02"]
     },
     {
       "code": "chest_r03",
       "name": "Rương Quái R03 (hộp quà sừng xanh)",
+      "name_vi": "Rương R03",
+      "name_en": "Chest R03",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r03.png",
-      "aliases": [
-        "r03"
-      ]
+      "aliases": ["r03"]
     },
     {
       "code": "gargantua_chest",
       "name": "Rương Gargantua (mắt vàng)",
+      "name_vi": "Gargantua",
+      "name_en": "Gargantua",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/gargantua_chest.png",
-      "aliases": [
-        "gargantua",
-        "chest_r04",
-        "r04"
-      ]
+      "aliases": ["gargantua", "chest_r04", "r04"]
     },
     {
       "code": "gryphon_chest",
       "name": "Rương Gryphon (chim ưng)",
+      "name_vi": "Gryphon",
+      "name_en": "Gryphon",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/gryphon_chest.png",
-      "aliases": [
-        "gryphon",
-        "chest_r05",
-        "r05"
-      ]
+      "aliases": ["gryphon", "chest_r05", "r05"]
     },
     {
       "code": "chest_r08",
       "name": "Rương Quái R08 (tím sừng cam)",
+      "name_vi": "Rương R08",
+      "name_en": "Chest R08",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r08.png",
-      "aliases": [
-        "r08"
-      ]
+      "aliases": ["r08"]
     },
     {
       "code": "chest_r10",
       "name": "Rương Quái R10 (vỏ hồng tím)",
+      "name_vi": "Rương R10",
+      "name_en": "Chest R10",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r10.png",
-      "aliases": [
-        "r10"
-      ]
+      "aliases": ["r10"]
     },
     {
       "code": "chest_r13",
       "name": "Rương Quái R13 (hoa lá xanh)",
+      "name_vi": "Rương R13",
+      "name_en": "Chest R13",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r13.png",
-      "aliases": [
-        "r13"
-      ]
+      "aliases": ["r13"]
     },
     {
       "code": "chest_r15",
       "name": "Rương Quái R15 (cầu vàng)",
+      "name_vi": "Rương R15",
+      "name_en": "Chest R15",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r15.png",
-      "aliases": [
-        "r15"
-      ]
+      "aliases": ["r15"]
     },
     {
       "code": "chest_r16",
       "name": "Rương Quái R16 (gai xương đỉnh tím)",
+      "name_vi": "Rương R16",
+      "name_en": "Chest R16",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r16.png",
-      "aliases": [
-        "r16"
-      ]
+      "aliases": ["r16"]
     },
     {
       "code": "jade_wyrm_chest",
       "name": "Rương Jade Wyrm (đá xanh ngọc)",
+      "name_vi": "Jade Wyrm",
+      "name_en": "Jade Wyrm",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/jade_wyrm_chest.png",
-      "aliases": [
-        "jade",
-        "wyrm",
-        "chest_r17",
-        "r17"
-      ]
+      "aliases": ["jade", "wyrm", "chest_r17", "r17"]
     },
     {
       "code": "frostwing_chest",
       "name": "Rương Frostwing (băng xanh)",
+      "name_vi": "Frostwing",
+      "name_en": "Frostwing",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/frostwing_chest.png",
-      "aliases": [
-        "frostwing",
-        "frost",
-        "chest_r18",
-        "r18"
-      ]
+      "aliases": ["frostwing", "frost", "chest_r18", "r18"]
     },
     {
       "code": "saberfang_chest",
       "name": "Rương Saberfang (lông vàng)",
+      "name_vi": "Saberfang",
+      "name_en": "Saberfang",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/saberfang_chest.png",
-      "aliases": [
-        "saberfang",
-        "saber",
-        "chest_r19",
-        "r19"
-      ]
+      "aliases": ["saberfang", "saber", "chest_r19", "r19"]
     },
     {
       "code": "chest_r21",
       "name": "Rương Quái R21 (xương bạc sừng đỏ)",
+      "name_vi": "Rương R21",
+      "name_en": "Chest R21",
       "group": "chest",
       "hashtag": null,
       "template": "templates/rewards/chest_r21.png",
-      "aliases": [
-        "r21"
-      ]
+      "aliases": ["r21"]
     }
   ]
 }

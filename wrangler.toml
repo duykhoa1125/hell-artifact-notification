@@ -11,10 +11,7 @@ crons = ["*/15 * * * *"]
 [observability]
 enabled = true
 
-# Uncomment below after creating your free Cloudflare D1 database (`hell-bot-db`)
-# to enable multi-user mode (tables auto-create on first request):
-#
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "hell-bot-db"
-# database_id = "<YOUR_D1_DATABASE_ID>"
+[[d1_databases]]
+binding = "DB"
+database_name = "hell-bot-db"
+database_id = "ad5dcadd-bd62-4d5b-880a-854004dcd5a7"

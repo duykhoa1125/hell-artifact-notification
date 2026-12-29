@@ -1,6 +1,7 @@
 /**
- * Compact, responsive, bilingual (VI / EN) Telegram Mini App renderer.
- * Uses a single edge-cached WebP sprite sheet and O(1) DOM class toggles for 60 FPS interaction.
+ * Clean, flat, border-minimal, bilingual (VI / EN) Telegram Mini App.
+ * Zero nested boxes, zero pill clutter, full Vietnamese serif support (Newsreader + Inter),
+ * single 41 KB WebP sprite, O(1) tap toggles, and 0ms optimistic state sync.
  */
 
 import { PRESETS, REWARDS, TASKS } from "./catalog.js";
@@ -9,17 +10,14 @@ import { SPRITE_H, SPRITE_VERSION, SPRITE_W } from "./sprite.js";
 let _CACHED_HTML = null;
 
 export function renderMiniAppHtml(env = {}) {
-  const donateUrl = String(env.DONATE_URL || "").trim();
   const botUsername = String(env.BOT_USERNAME || "hell_artifact_notification_bot").trim().replace(/^@/, "");
-  const cacheKey = `${donateUrl}|${botUsername}`;
-  if (_CACHED_HTML && _CACHED_HTML.key === cacheKey) return _CACHED_HTML.html;
+  if (_CACHED_HTML && _CACHED_HTML.key === botUsername) return _CACHED_HTML.html;
 
   const spriteUrl = `/sprite.webp?v=${SPRITE_VERSION}`;
   const bootCatalog = {
     tasks: TASKS.map((t) => ({ idx: t.idx, code: t.code, vi: t.vi, en: t.en })),
     rewards: REWARDS.map((r) => ({ idx: r.idx, code: r.code, vi: r.vi, en: r.en, group: r.group })),
     presets: PRESETS,
-    donateUrl,
     botUsername,
   };
 
@@ -50,206 +48,155 @@ export function renderMiniAppHtml(env = {}) {
 <link rel="preload" as="image" href="${spriteUrl}" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet" />
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --outer: #f5f5f7;
-    --surface: #ffffff;
-    --group: #fafafa;
-    --border: #ececf1;
-    --border-strong: #dedee6;
-    --ink: #141418;
-    --ink-2: #5e5e68;
-    --muted: #9494a0;
-    --pill-bg: #f2f2f6;
+    --bg: #ffffff;
+    --subtle: #f6f6f9;
+    --line: #ededf2;
+    --ink: #111115;
+    --ink-2: #5c5c66;
+    --muted: #93939f;
+    --accent: #5b33d6;
     --accent-grad: linear-gradient(115deg, #27157f 0%, #6d44d8 52%, #eb6ec8 100%);
-    --accent-seg-1: linear-gradient(115deg, #231173 0%, #4431b5 100%);
-    --accent-seg-2: linear-gradient(115deg, #5c6be0 0%, #e771ca 100%);
-    --accent-seg-3: linear-gradient(115deg, #e1487a 0%, #f472b6 100%);
-    --blush-track: #fcecf7;
-    --violet-ring: #6d44d8;
-    --violet-soft: #f6f3ff;
-    --rose-ring: #e1487a;
-    --rose-soft: #fff2f6;
+    --seg-1: linear-gradient(115deg, #231173 0%, #4431b5 100%);
+    --seg-2: linear-gradient(115deg, #5c6be0 0%, #e771ca 100%);
+    --seg-3: linear-gradient(115deg, #e1487a 0%, #f472b6 100%);
+    --track: #f8eaf4;
+    --violet-bg: #f4f0ff;
+    --rose: #dc3a6b;
+    --rose-bg: #fff1f5;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0;
     padding: 0;
-    background: var(--surface);
+    background: var(--bg);
     color: var(--ink);
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 13.5px;
-    line-height: 1.35;
+    line-height: 1.38;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
   body { padding-bottom: 84px; }
 
-  @media (min-width: 580px) {
-    html, body { background: var(--outer); }
-    body { padding: 12px 12px 88px; }
-    .sheet {
-      max-width: 580px;
-      margin: 0 auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: 0 2px 12px rgba(18, 18, 28, 0.03);
-    }
-  }
+  .wrap { max-width: 600px; margin: 0 auto; }
 
-  .sticky-top {
+  /* Flat Minimal Sticky Top Bar */
+  .topbar {
     position: sticky;
     top: 0;
     z-index: 30;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 8px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 14px 0;
   }
   .head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 7px;
+    gap: 10px;
+    margin-bottom: 8px;
   }
-  .serif-title {
+  .brand {
     margin: 0;
-    font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
-    font-size: 23px;
-    font-weight: 400;
-    line-height: 1;
-    letter-spacing: -0.01em;
-    color: var(--ink);
-    white-space: nowrap;
-  }
-  .head-tools { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-  .chip-btn {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink-2);
-    border-radius: 999px;
-    padding: 4px 9px;
-    font-size: 11.5px;
+    font-family: "Newsreader", Georgia, serif;
+    font-size: 21px;
     font-weight: 500;
-    font-family: inherit;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-  }
-  .chip-btn:active { background: var(--pill-bg); }
-  .lang-seg {
-    display: inline-flex;
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 2px;
-    gap: 1px;
-  }
-  .lang-seg button {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .lang-seg button.on {
-    background: var(--surface);
+    letter-spacing: -0.02em;
     color: var(--ink);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   }
-
-  .seg-wrap {
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 3px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 3px;
+  .head-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
   }
-  .seg-btn {
-    border: 1px solid transparent;
+  .text-btn {
+    border: none;
     background: transparent;
     color: var(--ink-2);
     font-family: inherit;
     font-size: 12px;
     font-weight: 500;
-    padding: 6px 4px;
-    border-radius: 7px;
+    padding: 3px 0;
     cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
-  .seg-btn.active {
-    background: var(--surface);
+  .text-btn:active { color: var(--ink); }
+  .lang-switch { display: inline-flex; align-items: center; gap: 6px; }
+  .lang-switch button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 0;
+    cursor: pointer;
+  }
+  .lang-switch button.on { color: var(--ink); }
+  .lang-sep { color: var(--line); user-select: none; }
+  .paused-note { font-size: 11.5px; color: var(--rose); font-weight: 500; }
+
+  /* Clean Underline Navigation Tabs (zero capsule/box clutter) */
+  .nav-tabs {
+    display: flex;
+    gap: 20px;
+  }
+  .nav-tab {
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 0 9px;
+    cursor: pointer;
+    transition: color 0.14s ease, border-color 0.14s ease;
+  }
+  .nav-tab.active {
     color: var(--ink);
-    border-color: var(--border);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    border-bottom-color: var(--ink);
   }
 
-  .body-pad { padding: 10px 10px 4px; }
-
-  .group {
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 9px;
-    margin-bottom: 10px;
+  /* Open Borderless Sections separated by hairlines */
+  .section {
+    padding: 14px 14px 16px;
+    border-bottom: 1px solid var(--line);
   }
-  .group-head {
+  .section:last-child { border-bottom: none; }
+  .section-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 7px;
-    padding: 0 2px;
+    margin-bottom: 10px;
   }
-  .group-label { font-size: 12px; font-weight: 500; color: var(--ink-2); }
-  .link-btn {
+  .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    letter-spacing: -0.01em;
+  }
+  .mode-links { display: inline-flex; align-items: center; gap: 10px; }
+  .mode-links button {
     border: none;
     background: transparent;
     color: var(--muted);
     font-family: inherit;
     font-size: 11.5px;
     font-weight: 500;
+    padding: 2px 0;
     cursor: pointer;
-    padding: 2px 4px;
+    border-bottom: 1.5px solid transparent;
   }
-  .link-btn:active { color: var(--ink); }
+  .mode-links button.inc-on { color: var(--accent); border-bottom-color: var(--accent); }
+  .mode-links button.exc-on { color: var(--rose); border-bottom-color: var(--rose); }
 
-  .mini-seg {
-    display: inline-flex;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 2px;
-    gap: 2px;
-  }
-  .mini-seg button {
-    border: none;
-    background: transparent;
-    color: var(--ink-2);
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 2px 8px;
-    border-radius: 5px;
-    cursor: pointer;
-  }
-  .mini-seg button.inc-on { background: var(--violet-soft); color: var(--violet-ring); }
-  .mini-seg button.exc-on { background: var(--rose-soft); color: var(--rose-ring); }
-
+  /* Single Edge-Cached WebP Sprite */
   .sp-t {
     background-image: url("${spriteUrl}");
     background-repeat: no-repeat;
@@ -262,30 +209,32 @@ export function renderMiniAppHtml(env = {}) {
   }
   ${spriteCssRules.join("\n  ")}
 
+  /* Borderless Tactile Icon Tiles */
   .task-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 8px;
   }
   .task-card {
     position: relative;
-    background: var(--surface);
-    border: 1.5px solid var(--border);
+    background: var(--subtle);
     border-radius: 10px;
-    padding: 5px;
+    padding: 6px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     user-select: none;
+    box-shadow: inset 0 0 0 1.5px transparent;
+    transition: transform 0.1s ease, background 0.12s ease, box-shadow 0.12s ease;
     contain: layout style paint;
   }
+  .task-card:active { transform: scale(0.97); }
   .task-card .art {
     width: 100%;
     aspect-ratio: 80 / 36;
     border-radius: 6px;
-    border: 1px solid rgba(20, 20, 28, 0.08);
   }
   .task-card .lbl {
     font-size: 11px;
@@ -301,28 +250,25 @@ export function renderMiniAppHtml(env = {}) {
   .icon-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    gap: 6px;
+    gap: 7px;
   }
   .icon-card {
     position: relative;
-    background: var(--surface);
-    border: 1.5px solid var(--border);
+    background: var(--subtle);
     border-radius: 10px;
-    padding: 6px 3px 5px;
+    padding: 7px 4px 6px;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 4px;
     user-select: none;
+    box-shadow: inset 0 0 0 1.5px transparent;
+    transition: transform 0.1s ease, background 0.12s ease, box-shadow 0.12s ease;
     contain: layout style paint;
   }
-  .icon-card .art {
-    width: 44px;
-    height: 44px;
-    border-radius: 7px;
-    border: 1px solid rgba(20, 20, 28, 0.08);
-  }
+  .icon-card:active { transform: scale(0.96); }
+  .icon-card .art { width: 46px; height: 46px; border-radius: 7px; }
   .icon-card .lbl {
     font-size: 10px;
     font-weight: 500;
@@ -337,114 +283,52 @@ export function renderMiniAppHtml(env = {}) {
     -webkit-box-orient: vertical;
   }
 
-  .sel-inc { border-color: var(--violet-ring) !important; background: var(--violet-soft) !important; }
+  .sel-inc { background: var(--violet-bg) !important; box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
   .sel-inc .lbl { color: var(--ink); }
-  .sel-exc { border-color: var(--rose-ring) !important; background: var(--rose-soft) !important; }
+  .sel-exc { background: var(--rose-bg) !important; box-shadow: inset 0 0 0 1.5px var(--rose) !important; }
   .sel-exc .lbl { color: #9f1239; }
   .badge {
     position: absolute;
-    top: 3px;
-    right: 3px;
+    top: 4px;
+    right: 4px;
     width: 16px;
     height: 16px;
     border-radius: 999px;
     font-size: 9.5px;
-    font-weight: 600;
+    font-weight: 700;
     display: none;
     align-items: center;
     justify-content: center;
   }
   .sel-inc .badge { display: flex; background: var(--accent-grad); color: #fff; }
-  .sel-exc .badge { display: flex; background: var(--rose-ring); color: #fff; }
+  .sel-exc .badge { display: flex; background: var(--rose); color: #fff; }
 
-  .meter-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px;
-    margin-bottom: 10px;
-  }
-  .meter-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 4px;
-  }
-  .meter-pill {
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--ink-2);
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 2px 8px;
-  }
-  .meter-num {
-    font-family: "Instrument Serif", Georgia, serif;
-    font-size: 26px;
-    line-height: 1.05;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-    margin-bottom: 8px;
-  }
-  .meter-num span { color: var(--muted); font-size: 18px; }
-  .meter-bar {
-    height: 14px;
-    border-radius: 6px;
-    background: var(--blush-track);
-    display: flex;
-    overflow: hidden;
-    gap: 2px;
-    padding: 2px;
-  }
-  .meter-seg { height: 100%; border-radius: 4px; transition: width 0.14s ease; }
-  .meter-seg.t { background: var(--accent-seg-1); }
-  .meter-seg.r { background: var(--accent-seg-2); }
-  .meter-seg.x { background: var(--accent-seg-3); }
-
-  .row-stack { display: flex; flex-direction: column; gap: 7px; }
+  /* Clean Flat List Rows (hairline separators, zero box borders) */
+  .flat-list { display: flex; flex-direction: column; }
   .rule-row {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 9px 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
   }
-  .rule-row.disabled { opacity: 0.54; }
+  .rule-row:last-child { border-bottom: none; }
+  .rule-row.disabled { opacity: 0.48; }
   .icon-tray {
     min-width: 36px;
-    min-height: 36px;
     max-width: 72px;
-    background: var(--group);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 3px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 2px;
+    gap: 3px;
     flex-shrink: 0;
   }
-  .mini-t { width: 42px; height: 19px; border-radius: 4px; }
-  .mini-r { width: 24px; height: 24px; border-radius: 5px; }
-  .mini-exc { outline: 1.5px solid var(--rose-ring); opacity: 0.72; }
+  .mini-t { width: 44px; height: 20px; border-radius: 4px; }
+  .mini-r { width: 26px; height: 26px; border-radius: 5px; }
+  .mini-exc { outline: 1.5px solid var(--rose); opacity: 0.7; }
   .row-body { min-width: 0; flex: 1; }
-  .row-title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-  .row-title { font-size: 13px; font-weight: 500; color: var(--ink); word-break: break-word; }
-  .tag-pill {
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--ink-2);
-    background: var(--pill-bg);
-    border-radius: 999px;
-    padding: 1px 6px;
-    white-space: nowrap;
-  }
+  .row-title { font-size: 13.5px; font-weight: 500; color: var(--ink); word-break: break-word; }
   .row-sub {
     font-size: 11px;
     color: var(--muted);
@@ -454,14 +338,15 @@ export function renderMiniAppHtml(env = {}) {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .row-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .row-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
+  /* Signature Indigo-Violet-Pink Switch */
   .switch {
     position: relative;
     width: 38px;
     height: 21px;
     border-radius: 999px;
-    background: #e2e2ea;
+    background: #e3e3eb;
     border: none;
     cursor: pointer;
     padding: 0;
@@ -488,86 +373,119 @@ export function renderMiniAppHtml(env = {}) {
     color: var(--muted);
     width: 26px;
     height: 26px;
-    border-radius: 7px;
+    border-radius: 6px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 0;
   }
-  .icon-btn:active { background: var(--rose-soft); color: var(--rose-ring); }
+  .icon-btn:active { color: var(--rose); }
 
   .preset-add {
-    border: 1px solid var(--border);
-    background: var(--surface);
+    border: none;
+    background: var(--subtle);
     color: var(--ink);
-    border-radius: 999px;
-    padding: 4px 10px;
+    border-radius: 8px;
+    padding: 6px 12px;
     font-family: inherit;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     flex-shrink: 0;
   }
-  .preset-add:active { background: var(--violet-soft); border-color: var(--violet-ring); color: var(--violet-ring); }
+  .preset-add:active { background: var(--violet-bg); color: var(--accent); }
 
+  /* Summary Row in Active Tab */
+  .summary-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .big-num {
+    font-family: "Newsreader", Georgia, serif;
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .big-num span { font-size: 16px; color: var(--muted); font-family: inherit; font-weight: 400; }
+  .muted-meta { font-size: 11.5px; color: var(--muted); }
+  .meter-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--track);
+    display: flex;
+    overflow: hidden;
+    gap: 2px;
+  }
+  .meter-seg { height: 100%; border-radius: 999px; transition: width 0.16s ease; }
+  .meter-seg.t { background: var(--seg-1); }
+  .meter-seg.r { background: var(--seg-2); }
+  .meter-seg.x { background: var(--seg-3); }
+
+  .share-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 4px;
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .share-link {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+
+  /* Compact Sticky Bottom Composer Bar */
   .bottom-bar {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 40;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding: 7px 12px 10px;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+    padding: 8px 14px 12px;
   }
-  .bottom-inner { max-width: 556px; margin: 0 auto; }
-  .mini-meter {
-    height: 6px;
-    border-radius: 999px;
-    background: var(--blush-track);
-    display: flex;
-    overflow: hidden;
-    gap: 2px;
-    margin-bottom: 7px;
-  }
-  .mini-meter .meter-seg { border-radius: 999px; }
-  .bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .bottom-inner { max-width: 572px; margin: 0 auto; }
+  .bottom-meter { margin-bottom: 8px; }
+  .bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .preview-box { min-width: 0; flex: 1; }
   .preview-meta { font-size: 10.5px; color: var(--muted); }
   .preview-text {
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 500;
     color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .bottom-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .btn-clear {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink-2);
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 8px 10px;
-    border-radius: 9px;
-    cursor: pointer;
-  }
+  .bottom-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   .btn-primary {
     border: none;
-    background: var(--accent-grad);
+    background: var(--ink);
     color: #ffffff;
     font-family: inherit;
     font-size: 12.5px;
     font-weight: 500;
-    padding: 8px 14px;
+    padding: 9px 16px;
     border-radius: 9px;
     cursor: pointer;
     white-space: nowrap;
+    transition: opacity 0.14s ease, transform 0.1s ease;
   }
-  .btn-primary:disabled { background: #e8e8ee; color: var(--muted); cursor: not-allowed; }
+  .btn-primary:active:not(:disabled) { transform: scale(0.97); }
+  .btn-primary:disabled { background: #e8e8ef; color: var(--muted); cursor: not-allowed; }
 
   .toast {
     position: fixed;
@@ -576,8 +494,8 @@ export function renderMiniAppHtml(env = {}) {
     transform: translateX(-50%);
     background: var(--ink);
     color: #ffffff;
-    padding: 7px 13px;
-    border-radius: 999px;
+    padding: 7px 14px;
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 500;
     z-index: 99;
@@ -586,154 +504,104 @@ export function renderMiniAppHtml(env = {}) {
     transition: opacity 0.14s ease;
     max-width: 90%;
     text-align: center;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   }
   .toast.show { opacity: 1; }
-  .empty-box {
-    text-align: center;
-    padding: 20px 12px;
-    color: var(--muted);
-    background: var(--surface);
-    border: 1px dashed var(--border-strong);
-    border-radius: 12px;
-    font-size: 12.5px;
-  }
-  .community-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px;
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .community-text { min-width: 0; flex: 1; }
-  .community-title { font-size: 12.5px; font-weight: 500; color: var(--ink); }
-  .community-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .community-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .soft-pill {
-    border: 1px solid var(--border);
-    background: var(--group);
-    color: var(--ink);
-    border-radius: 999px;
-    padding: 5px 11px;
-    font-family: inherit;
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-  }
-  .soft-pill:active { background: var(--violet-soft); border-color: var(--violet-ring); color: var(--violet-ring); }
-  .soft-pill.support { border-color: #eed6e8; background: #fdf5fb; color: #8b2f76; }
+  .empty-note { padding: 24px 0; text-align: center; color: var(--muted); font-size: 12.5px; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
   <div id="toast" class="toast"></div>
 
-  <div class="sheet">
-    <div class="sticky-top">
+  <div class="wrap">
+    <div class="topbar">
       <div class="head">
-        <h1 class="serif-title">Hell composer</h1>
+        <h1 class="brand">Hell composer</h1>
         <div class="head-tools">
-          <span id="pausedTag" class="meter-pill hidden"></span>
-          <div class="lang-seg" role="group" aria-label="Language">
+          <span id="pausedTag" class="paused-note hidden"></span>
+          <div class="lang-switch" role="group" aria-label="Language">
             <button id="langVi" class="on" onclick="setLang('vi')">VI</button>
+            <span class="lang-sep">/</span>
             <button id="langEn" onclick="setLang('en')">EN</button>
           </div>
-          <button class="chip-btn" onclick="runTest()">Test</button>
+          <button class="text-btn" onclick="runTest()">Test</button>
         </div>
       </div>
-      <div class="seg-wrap">
-        <button id="tabBuild" class="seg-btn active" onclick="switchTab('build')"></button>
-        <button id="tabList" class="seg-btn" onclick="switchTab('list')"></button>
-        <button id="tabPresets" class="seg-btn" onclick="switchTab('presets')"></button>
+      <div class="nav-tabs">
+        <button id="tabBuild" class="nav-tab active" onclick="switchTab('build')"></button>
+        <button id="tabList" class="nav-tab" onclick="switchTab('list')"></button>
+        <button id="tabPresets" class="nav-tab" onclick="switchTab('presets')"></button>
       </div>
     </div>
 
-    <div class="body-pad">
-      <div id="errBox" class="empty-box hidden"></div>
+    <div id="errBox" class="empty-note hidden"></div>
 
-      <div id="viewBuild">
-        <div class="group">
-          <div class="group-head">
-            <span id="lblTasks" class="group-label"></span>
-            <div class="mini-seg">
-              <button id="modeInc" class="inc-on" onclick="setTaskMode('inc')"></button>
-              <button id="modeExc" onclick="setTaskMode('exc')"></button>
-            </div>
+    <div id="viewBuild">
+      <div class="section">
+        <div class="section-head">
+          <span id="lblTasks" class="section-title"></span>
+          <div class="mode-links">
+            <button id="modeInc" class="inc-on" onclick="setTaskMode('inc')"></button>
+            <button id="modeExc" onclick="setTaskMode('exc')"></button>
           </div>
-          <div id="taskGrid" class="task-grid"></div>
         </div>
+        <div id="taskGrid" class="task-grid"></div>
+      </div>
 
-        <div class="group">
-          <div class="group-head">
-            <span id="lblPriority" class="group-label"></span>
-          </div>
-          <div id="priorityGrid" class="icon-grid"></div>
+      <div class="section">
+        <div class="section-head">
+          <span id="lblPriority" class="section-title"></span>
         </div>
+        <div id="priorityGrid" class="icon-grid"></div>
+      </div>
 
-        <div class="group">
-          <div class="group-head">
-            <span id="lblChests" class="group-label"></span>
-          </div>
-          <div id="chestGrid" class="icon-grid"></div>
+      <div class="section">
+        <div class="section-head">
+          <span id="lblChests" class="section-title"></span>
+        </div>
+        <div id="chestGrid" class="icon-grid"></div>
+      </div>
+    </div>
+
+    <div id="viewList" class="hidden">
+      <div class="section">
+        <div class="section-head">
+          <span id="lblActiveRules" class="section-title"></span>
+          <button id="btnReset" class="text-btn" onclick="resetRules()"></button>
+        </div>
+        <div id="ruleList" class="flat-list">
+          <div id="loadingBox" class="empty-note"></div>
         </div>
       </div>
 
-      <div id="viewList" class="hidden">
-        <div class="group">
-          <div class="group-head">
-            <span id="lblActiveRules" class="group-label"></span>
-            <button id="btnReset" class="link-btn" onclick="resetRules()"></button>
-          </div>
-          <div id="ruleList" class="row-stack">
-            <div id="loadingBox" class="empty-box"></div>
-          </div>
+      <div class="section">
+        <div class="summary-row">
+          <div class="big-num"><b id="activeRatio">0</b> <span id="totalRatio"></span></div>
+          <span id="lastPostInfo" class="muted-meta"></span>
         </div>
-
-        <div class="meter-card">
-          <div class="meter-top">
-            <span id="lblStatus" class="group-label"></span>
-            <span id="lastPostInfo" class="meter-pill"></span>
-          </div>
-          <div class="meter-num"><b id="activeRatio">0</b> <span id="totalRatio"></span></div>
-          <div class="meter-bar">
-            <div id="segActive" class="meter-seg t" style="width:0%"></div>
-          </div>
+        <div class="meter-bar" style="margin-bottom:14px">
+          <div id="segActive" class="meter-seg t" style="width:0%"></div>
         </div>
-
-        <div class="community-card">
-          <div class="community-text">
-            <div id="lblCommunityTitle" class="community-title"></div>
-            <div id="lblCommunitySub" class="community-sub"></div>
-          </div>
-          <div class="community-btns">
-            <button id="btnShare" class="soft-pill" onclick="shareBot()"></button>
-            <button id="btnSupport" class="soft-pill support hidden" onclick="openSupport()"></button>
-          </div>
+        <div class="share-line">
+          <span id="lblShareSub"></span>
+          <button id="btnShare" class="share-link" onclick="shareBot()"></button>
         </div>
       </div>
+    </div>
 
-      <div id="viewPresets" class="hidden">
-        <div class="group">
-          <div class="group-head">
-            <span id="lblPresets" class="group-label"></span>
-          </div>
-          <div id="presetList" class="row-stack"></div>
+    <div id="viewPresets" class="hidden">
+      <div class="section">
+        <div class="section-head">
+          <span id="lblPresets" class="section-title"></span>
         </div>
+        <div id="presetList" class="flat-list"></div>
       </div>
     </div>
   </div>
 
   <div id="bottomBar" class="bottom-bar">
     <div class="bottom-inner">
-      <div class="mini-meter">
+      <div class="meter-bar bottom-meter">
         <div id="segT" class="meter-seg t" style="width:0%"></div>
         <div id="segR" class="meter-seg r" style="width:0%"></div>
         <div id="segX" class="meter-seg x" style="width:0%"></div>
@@ -744,7 +612,7 @@ export function renderMiniAppHtml(env = {}) {
           <div id="previewLine" class="preview-text"></div>
         </div>
         <div class="bottom-actions">
-          <button id="btnClear" class="btn-clear hidden" onclick="clearDraft()"></button>
+          <button id="btnClear" class="text-btn hidden" onclick="clearDraft()"></button>
           <button id="btnSave" class="btn-primary" disabled onclick="saveDraft()"></button>
         </div>
       </div>
@@ -759,7 +627,7 @@ CATALOG.rewards.forEach((r) => { r.kind = "r"; CATALOG.byCode[r.code] = r; });
 
 const UI_TEXT = {
   vi: {
-    paused: "Đang tạm dừng",
+    paused: "Tạm dừng",
     tabBuild: "Tạo mới",
     tabList: "Đang cài",
     tabPresets: "Mẫu nhanh",
@@ -769,29 +637,26 @@ const UI_TEXT = {
     priorityHead: "Phần thưởng ưu tiên",
     chestsHead: "Rương quái",
     activeHead: "Bộ lọc đang áp dụng",
-    reset: "đặt lại mặc định",
+    reset: "Đặt lại mặc định",
     loading: "Đang tải bộ lọc...",
-    statusHead: "Tình trạng bộ lọc",
     lastPost: "Bài gần nhất #",
     notChecked: "Chưa kiểm tra",
     enabledSuffix: " đang bật",
     presetsHead: "Thêm nhanh 1 chạm",
     addBtn: "Thêm",
-    clearBtn: "Xóa",
+    clearBtn: "Xóa chọn",
     saveBtn: "Lưu bộ lọc",
     savingBtn: "Đang lưu...",
     selectedCount: (n) => n ? ("Đã chọn " + n + " mục") : "0 mục đã chọn",
     tapHint: "Chạm vào hình để bắt đầu chọn",
     anyEvent: "Mọi sự kiện",
     exclPrefix: " · trừ ",
-    emptyRules: "Chưa có bộ lọc nào. Chuyển sang <b>Tạo mới</b> để chọn hình.",
+    emptyRules: "Chưa có bộ lọc nào. Chuyển sang Tạo mới để chọn hình.",
     openFromTg: "Hãy mở giao diện này trực tiếp từ Telegram bot.",
     testingToast: "Đang gửi yêu cầu kiểm tra...",
     errPrefix: "Lỗi: ",
-    communityTitle: "Miễn phí 100% cho cộng đồng",
-    communitySub: "Chia sẻ cho Bang hội hoặc mời tác giả ly cà phê.",
-    shareBtn: "Chia sẻ",
-    supportBtn: "Ủng hộ",
+    shareSub: "Miễn phí cho cộng đồng Lords Mobile",
+    shareBtn: "Chia sẻ cho Bang hội →",
     shareText: "Bot báo Hell Event Lords Mobile miễn phí (chọn trực tiếp bằng hình Watcher, Cổ vật, Chaos Dragon, Rương quái):",
   },
   en: {
@@ -805,9 +670,8 @@ const UI_TEXT = {
     priorityHead: "Priority rewards",
     chestsHead: "Monster chests",
     activeHead: "Active filters",
-    reset: "reset to default",
+    reset: "Reset default",
     loading: "Loading filters...",
-    statusHead: "Filter summary",
     lastPost: "Latest #",
     notChecked: "Not checked",
     enabledSuffix: " enabled",
@@ -820,14 +684,12 @@ const UI_TEXT = {
     tapHint: "Tap icons above to compose a filter",
     anyEvent: "Any event",
     exclPrefix: " · excl. ",
-    emptyRules: "No filters yet. Switch to <b>Compose</b> to pick icons.",
+    emptyRules: "No filters yet. Switch to Compose to pick icons.",
     openFromTg: "Please open this Mini App directly from your Telegram bot.",
     testingToast: "Triggering live test...",
     errPrefix: "Error: ",
-    communityTitle: "100% free & open source",
-    communitySub: "Share with your guild or buy the maker a coffee.",
-    shareBtn: "Share",
-    supportBtn: "Support",
+    shareSub: "Free & open source for Lords Mobile players",
+    shareBtn: "Share with guild →",
     shareText: "Free Lords Mobile Hell Event alert bot with visual icon picker (Watcher, Artifact, Chaos Dragon, Monster Chests):",
   },
 };
@@ -952,20 +814,15 @@ function applyLanguage() {
   document.getElementById("lblChests").textContent = t("chestsHead");
   document.getElementById("lblActiveRules").textContent = t("activeHead");
   document.getElementById("btnReset").textContent = t("reset");
-  document.getElementById("lblStatus").textContent = t("statusHead");
   document.getElementById("lblPresets").textContent = t("presetsHead");
   document.getElementById("btnClear").textContent = t("clearBtn");
-  document.getElementById("lblCommunityTitle").textContent = t("communityTitle");
-  document.getElementById("lblCommunitySub").textContent = t("communitySub");
+  document.getElementById("lblShareSub").textContent = t("shareSub");
   document.getElementById("btnShare").textContent = t("shareBtn");
-  const supBtn = document.getElementById("btnSupport");
-  supBtn.textContent = t("supportBtn");
-  supBtn.classList.toggle("hidden", !CATALOG.donateUrl);
 
   const loadingBox = document.getElementById("loadingBox");
   if (loadingBox) loadingBox.textContent = t("loading");
 
-  const countLabel = STATE ? String(STATE.rules.length) : "...";
+  const countLabel = STATE ? String(STATE.rules.length) : "·";
   document.getElementById("tabList").textContent = t("tabList") + " (" + countLabel + ")";
 
   LBL_ELS.forEach((el, code) => { el.textContent = nameOf(code); });
@@ -1106,7 +963,7 @@ function renderHeaderAndList() {
 
   const listEl = document.getElementById("ruleList");
   if (!totalCnt) {
-    listEl.innerHTML = '<div class="empty-box">' + t("emptyRules") + '</div>';
+    listEl.innerHTML = '<div class="empty-note">' + t("emptyRules") + '</div>';
     return;
   }
 
@@ -1136,13 +993,10 @@ function renderHeaderAndList() {
     }
 
     return '<div class="rule-row' + (r.enabled ? '' : ' disabled') + '">' +
-      '<div class="icon-tray">' + (iconBits.join("") || '<span class="tag-pill">All</span>') + '</div>' +
+      '<div class="icon-tray">' + (iconBits.join("") || '') + '</div>' +
       '<div class="row-body">' +
-        '<div class="row-title-line">' +
-          '<span class="row-title">' + title + '</span>' +
-          '<span class="tag-pill">#' + r.id + '</span>' +
-        '</div>' +
-        '<div class="row-sub">' + r.expr + '</div>' +
+        '<div class="row-title">' + title + '</div>' +
+        '<div class="row-sub">#' + r.id + ' · ' + r.expr + '</div>' +
       '</div>' +
       '<div class="row-right">' +
         '<button class="icon-btn" onclick="deleteRule(' + r.id + ')" aria-label="Delete">' + TRASH_SVG + '</button>' +
@@ -1218,18 +1072,11 @@ function runTest() {
   showToast(t("testingToast"));
   enqueueOptimistic(null, { type: "test_live" });
 }
-
 function shareBot() {
   const botUrl = "https://t.me/" + CATALOG.botUsername;
   const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(botUrl) + "&text=" + encodeURIComponent(t("shareText"));
   if (tg?.openTelegramLink) tg.openTelegramLink(shareUrl);
   else window.open(shareUrl, "_blank", "noopener");
-}
-
-function openSupport() {
-  if (!CATALOG.donateUrl) return;
-  if (tg?.openLink) tg.openLink(CATALOG.donateUrl);
-  else window.open(CATALOG.donateUrl, "_blank", "noopener");
 }
 
 initStaticDom();
@@ -1254,6 +1101,6 @@ api("/api/state")
 </script>
 </body>
 </html>`;
-  _CACHED_HTML = { key: cacheKey, html };
+  _CACHED_HTML = { key: botUsername, html };
   return html;
 }
